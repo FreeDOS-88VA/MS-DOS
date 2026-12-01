@@ -42,6 +42,10 @@ ARG2:   CALL    GETDRV
 ARGEND: CALL    SPACE
         CMP     BYTE PTR [SI],13
         JNE     USAGE
+        CMP     [SOURCE],1      ;Only the two INT 80h floppy slots.
+        JA      NOTFLOPPY
+        CMP     [TARGET],1
+        JA      NOTFLOPPY
         ; Place the 1 KiB format/verify slot on a physical 1 KiB boundary.
         ; The remaining allocation holds either fixed slots or packed tracks.
         MOV     AX,OFFSET STACKTOP+15
@@ -67,6 +71,8 @@ CHECKMEM:
         JBE     INIT
         MOV     DX,OFFSET NOMEN
         JMP     FAIL
+NOTFLOPPY:MOV   DX,OFFSET FLOPPYONLY
+        JMP     SHORT FAIL
 USAGE:  MOV     DX,OFFSET HELP
 FAIL:   CALL    MESSAGE
         MOV     AX,4C01H
@@ -343,7 +349,7 @@ GETDRV: CALL    SPACE
         LODSB
         AND     AL,0DFH
         SUB     AL,'A'
-        CMP     AL,1
+        CMP     AL,25
         JA      BADDRV
         CMP     BYTE PTR [SI],':'
         JNE     BADDRV
@@ -958,6 +964,7 @@ HELP    DB      'Usage: DISKCOPY source: target: [/V]',13,10
         DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10,'$'
 NOMEN   DB      'Not enough conventional memory.',13,10,'$'
 NOIDS   DB      'Cannot select or identify media mode.',13,10,'$'
+FLOPPYONLY DB   'DISKCOPY supports only drives A: and B: in this build.',13,10,'$'
 SOURCEQ DB      'Insert SOURCE diskette in drive $'
 TARGETQ DB      'Target data will be destroyed.',13,10
         DB      'Insert TARGET diskette in drive $'

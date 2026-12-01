@@ -17,6 +17,8 @@ S_USAGE DB      'Usage: SYS d: [/L | /P | /C | /D n] (switches for SASI only)',1
 S_SAME  DB      'Cannot SYS to the current drive',13,10,'$'
 S_BAD   DB      'Target disk is not a PC-88VA 2HD MS-DOS disk',13,10,'$'
 S_IOERR DB      'Disk error on the target drive',13,10,'$'
+S_TD    DB      'SYS does not support 2TD drives in this build.',13,10,'$'
+TDID    DW      0
 S_NEC   DB      'Target is not a mounted NEC-layout SASI volume',13,10,'$'
 S_BOOT  DB      'Cannot SYS to the boot drive',13,10,'$'
 S_JRDONE DB     'Boot-menu switch recovered; DOS files unchanged.',13,10,'$'
@@ -128,7 +130,20 @@ ERROR:  PUSH    CS
 USAGE:  MOV     DX,OFFSET S_USAGE
         JMP     ERROR
 
-HDSYS:  MOV     BL,[DRV]
+HDSYS:  MOV     [TDID],0
+        MOV     BL,[DRV]
+        INC     BL
+        XOR     BH,BH
+        MOV     AX,440DH
+        MOV     CX,08F3H
+        MOV     DX,OFFSET TDID
+        INT     21H
+        JC      SYSNOTTD
+        CMP     [TDID],0D6BDH
+        JNE     SYSNOTTD
+        MOV     DX,OFFSET S_TD
+        JMP     ERROR
+SYSNOTTD:MOV    BL,[DRV]
         INC     BL
         MOV     CL,0F2H
         CALL    HIOCTL

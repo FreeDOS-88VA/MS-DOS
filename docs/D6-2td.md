@@ -1,6 +1,6 @@
 # D6 — 2TD design checkpoint
 
-Stage 1 only; no DOS code changed. Proposed scope: a native 2TD data drive and logical `FORMAT` first, then a separate D6.1 IPL/SYS milestone. If bootable 2TD is required for `msdos4-va.4`, D6.1 is also a release gate. Neither milestone is approved by this note.
+Stage 1 recorded the design below; stage 2 implements the data driver. The maintainer requires native data, `FORMAT` (`/S` and `/V`), `SYS`, 2TD boot, `DISKCOPY`, and read-only 3.5-inch 2DD/2HD for `msdos4-va.4`. Stage 2 does not implement 2TD formatting, SYS, IPL, or DISKCOPY; the utilities reject the 2TD destination (source or destination for DISKCOPY) before writing. See the implementation and evidence at the end.
 
 ## Evidence and limits
 
@@ -64,4 +64,25 @@ Reuse the track/DMA splitting and retry structure of `pc88va/VAFDXFER.INC`, not 
 2. **FORMAT:** native factory-state image on each slot (independently), `/V`, FAT copies and numeric layout checked offline; `COPY`/`DIR`/`CHKDSK`, fill 2,270 clusters and check clean disk-full handling; verify bad data cluster and metadata-failure paths, missing IDs, compatibility media refusal, media swap and write protect. Gate interchange both ways with PC-Engine 1.1 (`DIR`, read and write a file, no raw boot-sector dependency) and reproduce legacy floppy/SASI FORMAT behavior. Before boot support lands, verify `/S` and `SYS` fail without edits.
 3. **D6.1:** `FORMAT /S` and `SYS` independently, reset and boot each from BD0 with no bootable floppy/SASI; confirm DOS A:, `COPY`/`DIR`/`CHKDSK`, remaining floppy/2TD/SASI letters and boot order. Include refresh, boot failure on invalid IPL and verify existing floppy and SASI SYS not changed. Repeat with two drives and with a system disk prepared in BD1 and moved to BD0.
 
-Open for maintainer: Is D6.1 required to ship `.4`? Should 2TD always precede SASI (including SASI boot), pending a PC-Engine mixed-controller check? Is read-only 2DD/2HD required in `.4`, and are VA-22 or real VA3 tests available? What absent-path resident byte budget is acceptable? Before implementation, settle the safe VA2 capability and empty-drive probe, and before D6.1 settle the BD0 IPL entry contract and system-file placement constraints.
+## Stage 2 implementation
+
+- `VATDINIT.INC` checks for the controller and uses the same text-memory aperture model probe as VAMENU (BNN Technical Manual 3.3 and 4.2.1). Only after that VA2/VA3 check does it use B9h SENSE. No BIOS initialization or private work-area writes. Stage 2 supports the vaeg BD0/BD1 separate-controller topology; an empty, configured unit gets a letter, but a missing or ROM-rejected unit does not. VA-22 is not validated.
+- `VATD.INC` uses a shared 1 KiB aligned bounce buffer for native and compatibility media. Each call transfers one sector, so it never crosses a track or a physical 64 KiB DMA boundary. It advances by the unit's sector size, checks LBA and far-buffer bounds, and returns the number of whole sectors completed. Write-verify reads back and compares. CRC, seek and BIOS recovery statuses 0Eh/0Fh get up to three single-attempt calls with at most one recalibrate. This bounds retries, not the duration of an individual firmware call.
+- Media Check uses the change latch and keeps a change pending until DOS requests Build BPB. DOS invalidates its cache on a confirmed change; a raw write or retry cannot use stale geometry after the driver detects a change. Build BPB probes native → 2HD → 2DD, using a successful density/sector-length-specific read of track 0, sector 2 and a known FAT12 reserved-entry signature. Accepted compatibility formats are FEh (77×2×8, 1024 B), FBh (80×2×8, 512 B) and F9h (80×2×9, 512 B). No arbitrary VBR BPB is trusted. All compatibility writes return DOS write protect. The initial and default geometry is native. Get Device Parameters returns the current BPB for CHKDSK; private IOCTL `08F3h` returns `D6BDh` independently of media for FORMAT/SYS identification. CHKDSK accepts the native 976-entry root and E9h FAT signature. DOS allocation skips rollback when no cluster was allocated: otherwise, on a full new file it can follow FAT12 entry 0 (`FE9h`) as a cluster and overwrite the media byte before aborting.
+- Floppy boot: floppies A:/B:, BD0 C:, BD1 D: if present, then SASI in target order. SASI boot uses the same letters (first SASI C:/D:/E: with 0/1/2 BD units); the actual SASI boot volume is the DOS default. Planned 2TD boot: BD0 A:, floppies B:/C:, BD1 D: if present, then SASI. The 2TD boot mapping is not implemented yet.
+
+### Resident IO.SYS
+
+The 2TD region follows SASI in memory, but links before it. SYSINIT truncates at `RESEND` with neither device, or at the last packed SASI BPB with SASI only. If 2TD is linked, it retains the SASI region as well (even without a mounted SASI volume); both 2TD units share immutable BPBs and the bounce sector. Rounded to the paragraph boundary used by SYSINIT, from MASM listings against `release/msdos-va` (`548702c`):
+
+| BD units | Without SASI (change vs baseline) | With one mounted SASI (change vs baseline) |
+|---:|---:|---:|
+| 0 | 9,760 (+16) | 11,040 (+0) |
+| 1 | 13,312 (+3,568) | 13,312 (+2,272) |
+| 2 | 13,312 (+3,568) | 13,312 (+2,272) |
+
+A second mounted SASI unit increases the SASI-only boundary by 32 bytes, not the 2TD boundary. These are IO.SYS bytes, not whole DOS memory deltas. Each mounted BD adds a 33-byte kernel DPB; the 88-byte CDS slots are covered by `LASTDRIVE=E` in the gate configuration, so that CDS allocation stays fixed throughout the matrix. CHKDSK reported 516,496 / 515,168 free bytes without/with SASI on baseline, then 516,480 / 515,168 (0 BD), 512,896 / 512,864 (1 BD), and 512,864 / 512,832 (2 BD) with identical `BUFFERS=10,8` settings.
+
+### Stage 2 evidence
+
+Using vaeg main `68bb0fd3` (VA2, 640 KiB unless specified): tested floppy boot with 0/1/2 units, empty-drive error, SASI mounted after 0/1/2 units, and SASI boot to E: with two attached BD units. VA boot, 2HD `CHKDSK A:` and 2D `DISKCOPY B: /T` were exercised. Native copy both ways and C:→D: (`VERIFY ON`), last sector / out-of-range / physical DMA straddle, and mixed 1024/512 access with `BUFFERS=10,8` were exercised. A PC-Engine 1.1-formatted volume accepted an MS-DOS write, read back byte-exact on the host, passed MS-DOS CHKDSK, and PC-Engine `DIR` and `TYPE` read the result. The 2HD and 2DD files copied out byte-exact, and their images remained unchanged after write attempts. Native protected media and utility refusal images also remained unchanged. On a full native volume, COPY reported zero copied, CHKDSK reported 2,270 allocated and zero free clusters, and the host verified both FATs remained byte-identical. See `~/work/pc88va/tmp/d6/D6-stage2-report.md` for run and evidence paths and outstanding gates. No real-hardware results are claimed.

@@ -38,6 +38,8 @@ S_FAIL  DB      13,10,'Format failure',13,10,'$'
 S_TOT   DB      ' bytes total disk space',13,10,'$'
 S_SYS   DB      ' bytes used by system',13,10,'$'
 S_AVL   DB      ' bytes available on disk',13,10,'$'
+S_TD    DB      'FORMAT does not support 2TD drives in this build.',13,10,'$'
+TDID    DW      0
 S_CUR   DB      'Cannot format the current drive with /S',13,10,'$'
 
 ; The system files are loaded after the program and may pass the top of
@@ -388,7 +390,25 @@ S_HROOT DB      'Writing root directory...',13,10,'$'
 S_HDONE DB      'Format complete. Reboot before accessing the disk.',13,10,'$'
 S_HFAIL DB      'SASI format failed. Reboot before accessing the disk.',13,10,'$'
 
-SASIFORM:MOV     AX,[WORKSEG]    ;Align physical DMA buffer to 1024 bytes.
+SASIFORM:
+        CMP     [DRV],0FFH      ;Check letters only, not /H:n target numbers.
+        JE      SFNOTTD
+        MOV     [TDID],0
+        MOV     BL,[DRV]
+        INC     BL
+        XOR     BH,BH
+        MOV     AX,440DH
+        MOV     CX,08F3H
+        MOV     DX,OFFSET TDID
+        INT     21H
+        JC      SFNOTTD
+        CMP     [TDID],0D6BDH
+        JNE     SFNOTTD
+        MOV     DX,OFFSET S_TD
+        CALL    PUTS
+        MOV     AX,4C01H
+        INT     21H
+SFNOTTD:MOV     AX,[WORKSEG]    ;Align physical DMA buffer to 1024 bytes.
         ADD     AX,63
         AND     AX,0FFC0H
         MOV     [WORKSEG],AX

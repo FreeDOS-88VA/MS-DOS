@@ -85,7 +85,7 @@ TIMDEV: DW      DSKDEV,BIOSSEG
         DW      TIM_INT
         DB      'CLOCK$  '
 
-DSKDEV: DW      -1,-1           ;HWINIT may append HDDDEV.
+DSKDEV: DW      -1,-1           ;HWINIT may append TDDEV and/or HDDDEV.
         DW      2040H           ;Block device, media byte from the BPB,
                                 ;generic IOCTL (DOS 3.2 driver).
         DW      STRATEGY
@@ -287,7 +287,13 @@ HIDISK: CMP     SI,OFFSET HDTABLE
         PUSH    CS
         POP     DS
         JMP     HDHIGH
-HIFLOP: CMP     SI,OFFSET DSKTBL
+HIFLOP: CMP     SI,OFFSET TDTABLE
+        JNE     HINOTTD
+        XCHG    AX,DI
+        PUSH    CS
+        POP     DS
+        JMP     TDHIGH
+HINOTTD:CMP     SI,OFFSET DSKTBL
         JNE     CMDERR
         XCHG    AX,DI           ;AL = unit, DI = command.
         PUSH    CS
@@ -2606,12 +2612,14 @@ SASIMAP DB      0,0D3H         ;Available even when HDDDEV is overlaid.
 CALLFL  DW      0245H           ;Floppy and SASI ROM call flags; always resident.
 RESEND  LABEL   BYTE            ;End of resident BIOS without SASI.
 
-        INCLUDE VAHDD.INC       ;Kept only if at least one target mounts.
+        INCLUDE VAHDD.INC       ;Kept only if SASI mounts or 2TD is present.
+        INCLUDE VATD.INC        ;Last optional resident device, first in chain.
 
         SUBTTL  Initialization (overlaid by MSDOS.SYS).
         PAGE
 
         INCLUDE VAHDINIT.INC
+        INCLUDE VATDINIT.INC
 
 ; Entered from VABOOT with DX = MSDOS.SYS segment.  Keep the boot stack:
 ; SYSINIT moves MSDOS.SYS over this initialization code while it still
@@ -2637,7 +2645,9 @@ HWFLPY: XOR     AX,AX
         PUSH    CS
         POP     DS
         MOV     [HDMEM],AX
-        CALL    HDDISCOVER      ;Before SYSINIT overlays the discarded tail.
+        CALL    TDDISCOVER      ;Count before assigning the SASI boot letter.
+        CALL    HDDISCOVER
+        CALL    TDLINK          ;Splice before SASI; preserves DI.
         MOV     AL,[HDBOOTDRV]
         OR      AL,AL
         JZ      HDBOOTFAIL
@@ -2649,7 +2659,10 @@ HWFLPY: XOR     AX,AX
         CMP     [HDUNITS],0
         JE      HWEND
         MOV     AX,DI           ;End of the accepted BPB records.
-HWEND:  ADD     AX,15
+HWEND:  CMP     [TDUNITS],0
+        JE      HWSIZE
+        MOV     AX,OFFSET TDEND
+HWSIZE: ADD     AX,15
         PUSH    CX
         MOV     CL,4
         SHR     AX,CL
