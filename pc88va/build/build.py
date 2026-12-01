@@ -311,6 +311,13 @@ def main():
     dos.run(va, va / 'LINK.EXE', 'VABOOT,VABOOT.EXE;')
     boot = mz_image(expect(va / 'VABOOT.EXE'))
     (va / 'VABOOT.INC').write_bytes(boot_include(boot))
+    (va / 'VAHDSIG.INC').write_bytes(boot_include(hdboot[:12], 'HDSIG'))
+    dos.run(va, va / 'MASM.EXE', 'VATDBOOT;')
+    dos.run(va, va / 'LINK.EXE', 'VATDBOOT,VATDBOOT.EXE;')
+    tdboot = mz_image(expect(va / 'VATDBOOT.EXE'))
+    if len(tdboot) != 512:
+        raise SystemExit('VATDBOOT must occupy one native 2TD sector')
+    (va / 'VATDBOOT.INC').write_bytes(boot_include(tdboot, 'TDBOOTCODE'))
     for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY', 'VASPEED'):
         dos.run(va, va / 'MASM.EXE', module + ';')
     (va / 'IO.LNK').write_bytes(('VAIO+' + '+'.join(SYSINIT_OBJECTS) + ',IO.EXE,IO.MAP;\r\n')
