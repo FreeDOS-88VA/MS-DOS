@@ -20,8 +20,7 @@ TDSMALLOC:
         CALL    TDALLOC
         JC      TDSLOADERR
         MOV     AL,[SOURCE]
-        MOV     CX,NSYS
-        CALL    LOADSYS
+        CALL    TDLOADSYS
         JNC     TDSFLUSH
 TDSLOADERR:JMP  ERROR
 TDSFLUSH:MOV    AH,0DH

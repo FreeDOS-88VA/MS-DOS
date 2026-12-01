@@ -19,7 +19,6 @@ TDALLOC:MOV     AX,[WORKSEG]
         ADD     AX,04C0H        ;38 sectors (19 KiB) in the second slot.
         CMP     AX,DS:[2]
         JA      TDAMEM
-        MOV     [NEXTSEG],AX
         CLC
         RET
 TDAMEM: MOV     DX,OFFSET S_TDMEM
@@ -100,92 +99,202 @@ TDPUBLISH:
         MOV     [TDNUM],1
         JMP     TDWRITE
 
-; Save a staged set through DOS. Flush/invalidate, reopen and byte-compare.
+; Source letter in AL. Read the full source set before any target changes.
+TDLOADSYS:
+        MOV     [SYSLTR],AL
+        MOV     [TDPASS],0
+        JMP     SHORT TDSPASS
+
+; Reuse the raw track buffers for file I/O. Install, flush and reopen
+; both files for a byte-for-byte comparison (including exact EOF).
 TDSAVESYS:
-        MOV     AL,[DRV]
-        ADD     AL,'A'
-        MOV     CX,NSYS
-        CALL    SAVESYS
-        JNC     TDSVERIFY
-        RET
-TDSVERIFY:MOV   AH,0DH
+        MOV     [TDPASS],1
+        CALL    TDSPASS
+        JC      TDSSRET
+        MOV     AH,0DH
         INT     21H
-        MOV     [SYSIDX],0
-TDSNEXT:MOV     BX,[SYSIDX]
-        MOV     DX,[SYSNAME+BX]
+        MOV     [TDPASS],2
+        CALL    TDSPASS
+TDSSRET:RET
+
+TDSPASS:MOV     [SYSIDX],0
+TDSFILE:CALL    TDSSTREAM
+        JC      TDSERROR
+        ADD     [SYSIDX],2
+        CMP     [SYSIDX],2*NSYS
+        JB      TDSFILE
+        CLC
+        RET
+TDSERROR:
+        MOV     DX,OFFSET S_NOSYS
+        CMP     [TDPASS],0
+        JE      TDSERRRET
+        MOV     DX,OFFSET S_NOROOM
+        CMP     [TDPASS],1
+        JE      TDSERRRET
+        MOV     DX,OFFSET S_TDVER
+TDSERRRET:STC
+        RET
+
+TDSSTREAM:
+        MOV     BX,[SYSIDX]
+        MOV     SI,[SYSNAME+BX]
+        MOV     AL,[SYSLTR]
+        MOV     [SI],AL
+        MOV     [TDOUT],0FFFFH
+        MOV     [TDTOTAL],0
+        MOV     DX,SI
         MOV     AX,3D00H
         INT     21H
-        JNC     TDSOPEN
-        JMP     TDSFAIL
-TDSOPEN:MOV     [HANDLE],AX
+        JC      TDSSTREAMRET
+        MOV     [TDIN],AX
+        CMP     [TDPASS],0
+        JNE     TDSDEST
         MOV     BX,AX
-        MOV     AX,4202H
+        MOV     AX,5700H
+        INT     21H
+        JC      TDSOPENERR
+        MOV     BX,[SYSIDX]
+        MOV     [SYSTIME+BX],CX
+        MOV     [SYSDATE+BX],DX
+        JMP     SHORT TDSCHUNK
+TDSDEST:MOV     AL,[DRV]
+        ADD     AL,'A'
+        MOV     [SI],AL
+        MOV     DX,SI
+        CMP     [TDPASS],1
+        JNE     TDSOPENVERIFY
+        MOV     AX,4301H
         XOR     CX,CX
-        XOR     DX,DX
         INT     21H
-        JC      TDSINVALID
-        MOV     SI,[SYSIDX]
-        OR      DX,DX
-        JNZ     TDSINVALID
-        CMP     AX,[SYSSIZE+SI]
-        JE      TDSREWIND
-TDSINVALID:JMP  TDSCLOSE
-TDSREWIND:XOR   CX,CX
-        XOR     DX,DX
-        MOV     AX,4200H
+        MOV     DX,SI
+        MOV     AH,41H
         INT     21H
-        JC      TDSCLOSE
-        MOV     SI,[SYSIDX]
-        MOV     CX,[SYSSIZE+SI]
-        ; A staged system file can exceed a track buffer. Compare chunks.
-        MOV     [TDLEFTF],CX
-        MOV     [TDOFF],0
+        MOV     DX,SI
+        MOV     BX,[SYSIDX]
+        MOV     CX,[SYSATTR+BX]
+        MOV     AH,3CH
+        JMP     SHORT TDSOPEN
+TDSOPENVERIFY:
+        MOV     AX,3D00H
+TDSOPEN:INT     21H
+        JC      TDSOPENERR
+        MOV     [TDOUT],AX
+        JMP     SHORT TDSCHUNK
+TDSOPENERR:
+        JMP     TDSCLOSE
+TDSSTREAMRET:
+        RET
+
 TDSCHUNK:
-        MOV     CX,[TDLEFTF]
-        CMP     CX,512
-        JBE     TDSREAD
-        MOV     CX,512
-TDSREAD:MOV     [TDRCOUNT],CX
+        MOV     BX,[TDIN]
+        MOV     AX,[TDWORK]
+        MOV     CX,4096
+        CALL    TDSREAD
+        JC      TDSBADCHUNK
+        MOV     [TDRCOUNT],AX
+        ADD     [TDTOTAL],AX
+        JC      TDSBADCHUNK
+        CMP     [TDTOTAL],0FFF0H
+        JAE     TDSBADCHUNK
+        CMP     [TDPASS],0
+        JE      TDSMORE
+        MOV     SI,[SYSIDX]
+        MOV     AX,[TDTOTAL]
+        CMP     AX,[SYSSIZE+SI]
+        JA      TDSBADCHUNK
+        MOV     BX,[TDOUT]
+        CMP     [TDPASS],2
+        JE      TDSCOMPARE
+        MOV     CX,[TDRCOUNT]
+        JCXZ    TDSMORE         ;A DOS zero-byte write would truncate.
         PUSH    DS
-        MOV     DS,[TDVERIFY]
-        MOV     BX,CS:[HANDLE]
+        MOV     DS,[TDWORK]
+        XOR     DX,DX
+        MOV     AH,40H
+        INT     21H
+        POP     DS
+        JC      TDSBADCHUNK
+        CMP     AX,[TDRCOUNT]
+        JE      TDSMORE
+TDSBADCHUNK:JMP TDSFAIL
+TDSCOMPARE:
+        MOV     AX,[TDVERIFY]
+        MOV     CX,4096
+        CALL    TDSREAD
+        JC      TDSBADCHUNK
+        CMP     AX,[TDRCOUNT]
+        JNE     TDSBADCHUNK
+        MOV     CX,AX
+        JCXZ    TDSMORE
+        MOV     ES,[TDVERIFY]
+        XOR     SI,SI
+        XOR     DI,DI
+        PUSH    DS
+        MOV     DS,[TDWORK]
+        REPE    CMPSB
+        POP     DS
+        JNE     TDSBADCHUNK
+TDSMORE:CMP     [TDRCOUNT],0
+        JE      TDSATEND
+        JMP     TDSCHUNK
+TDSATEND:
+        MOV     SI,[SYSIDX]
+        MOV     AX,[TDTOTAL]
+        OR      AX,AX
+        JZ      TDSFAIL
+        CMP     [TDPASS],0
+        JNE     TDSCHECKSIZE
+        MOV     [SYSSIZE+SI],AX
+        JMP     SHORT TDSOK
+TDSCHECKSIZE:
+        CMP     AX,[SYSSIZE+SI]
+        JNE     TDSFAIL
+        CMP     [TDPASS],1
+        JNE     TDSOK
+        MOV     BX,[TDOUT]
+        MOV     CX,[SYSTIME+SI]
+        MOV     DX,[SYSDATE+SI]
+        MOV     AX,5701H
+        INT     21H
+        JMP     SHORT TDSCLOSE
+TDSFAIL:STC
+        JMP     SHORT TDSCLOSE
+TDSOK:  CLC
+TDSCLOSE:
+        PUSHF
+        MOV     BX,[TDIN]
+        MOV     AH,3EH
+        INT     21H
+        PUSHF
+        MOV     BX,[TDOUT]
+        CMP     BX,0FFFFH
+        JE      TDSCLOSED
+        MOV     AH,3EH
+        INT     21H
+        JC      TDSCLOSEERR
+TDSCLOSED:
+        POPF
+        JC      TDSINCLOSEERR
+        POPF
+        RET
+TDSCLOSEERR:
+        POPF
+TDSINCLOSEERR:
+        POPF
+        STC
+        RET
+
+TDSREAD:PUSH    DS
+        MOV     DS,AX
         XOR     DX,DX
         MOV     AH,3FH
         INT     21H
         POP     DS
-        JC      TDSCLOSE
-        CMP     AX,[TDRCOUNT]
-        JNE     TDSCLOSE
-        MOV     CX,AX
-        MOV     BX,[SYSIDX]
-        MOV     SI,[TDOFF]
-        MOV     ES,[TDVERIFY]
-        XOR     DI,DI
-        PUSH    DS
-        MOV     DS,[SYSSEG+BX]
-        REPE    CMPSB
-        POP     DS
-        JNE     TDSCLOSE
-        ADD     [TDOFF],AX
-        SUB     [TDLEFTF],AX
-        JNZ     TDSCHUNK
-        MOV     BX,[HANDLE]
-        MOV     AH,3EH
-        INT     21H
-        JC      TDSFAIL
-        ADD     [SYSIDX],2
-        CMP     [SYSIDX],2*NSYS
-        JAE     TDSDONE
-        JMP     TDSNEXT
-TDSDONE:CLC
         RET
-TDSCLOSE:MOV    BX,[HANDLE]
-        MOV     AH,3EH
-        INT     21H
-TDSFAIL:MOV     DX,OFFSET S_TDVER
-        STC
-        RET
-TDLEFTF DW      0
-TDOFF   DW      0
+TDPASS  DB      0
+TDIN    DW      0
+TDOUT   DW      0
+TDTOTAL DW      0
 TDRCOUNT DW     0
         INCLUDE VATDBOOT.INC

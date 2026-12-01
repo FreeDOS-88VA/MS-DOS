@@ -11,7 +11,7 @@ CODE    SEGMENT BYTE PUBLIC 'CODE'
 IPL:    CLI
         PUSH    CS
         POP     DS
-        MOV     AX,4000H
+        MOV     AX,3C00H        ;Keep the IPL and DMA buffers below 256 KiB.
         MOV     ES,AX
         XOR     SI,SI
         XOR     DI,DI
@@ -19,8 +19,10 @@ IPL:    CLI
         CLD
         REP     MOVSW
         DB      0EAH
-        DW      START,4000H
-START:  PUSH    CS
+        DW      START,3C00H
+; DS is still the ROM load segment (3000h). Use the legacy stack so
+; SYSINIT can relocate itself to the top of 256 KiB before changing SS.
+START:  PUSH    DS
         POP     SS
         MOV     SP,1000H
         STI

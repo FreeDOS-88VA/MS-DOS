@@ -14,8 +14,7 @@ TDFA:   CMP     [OPTSYS],0
         JMP     HREFUSE
 TDFSOURCE:
         ADD     AL,'A'
-        MOV     CX,NSYS
-        CALL    LOADSYS
+        CALL    TDLOADSYS
         JNC     TDFASK
         JMP     HREFUSE
 TDFASK: CALL    HCONFSTDIN
