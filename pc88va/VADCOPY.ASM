@@ -979,10 +979,11 @@ MSG1:   LODSB
         RET
 
 HELP    DB      'Usage: DISKCOPY source: target: [/V]',13,10
-        DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10,'$'
+        DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10
+        DB      '       Use 5.25-inch floppy drives.',13,10,'$'
 NOMEN   DB      'Not enough conventional memory.',13,10,'$'
 NOIDS   DB      'Cannot select or identify media mode.',13,10,'$'
-FLOPPYONLY DB   'DISKCOPY supports only drives A: and B: in this build.',13,10,'$'
+FLOPPYONLY DB   'DISKCOPY supports only 5.25-inch floppy drives.',13,10,'$'
 SOURCEQ DB      'Insert SOURCE diskette in drive $'
 TARGETQ DB      'Target data will be destroyed.',13,10
         DB      'Insert TARGET diskette in drive $'

@@ -36,7 +36,7 @@ Capture not started. Kernel entries need room in one root block.	登録を開始
 Some old DOS chains were left allocated; check the volume with CHKDSK.	一部の旧 DOS チェーンを残しました。CHKDSK でボリュームを確認してください。
 Not enough free SASI clusters for both sets of DOS files.	新旧の DOS ファイルを置くための空きクラスタが SASI にありません。
 @pc88va/VAFORMAT.ASM
-Usage: FORMAT A:|B: [/S] [/V:label]	使い方: FORMAT A:|B: [/S] [/V:label]
+Usage: FORMAT d: [/S] [/V:label] (5.25-inch floppy)	使い方: FORMAT d: [/S] [/V:label] (5.25 インチ FD)
        FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)	        FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)
 Insert new diskette for drive $	新しいディスクを入れてください。ドライブ $
 and press ENTER when ready...$	準備ができたら ENTER を押してください...$
@@ -67,8 +67,10 @@ SASI format failed. Reboot before accessing the disk.	SASI 初期化に失敗し
 @pc88va/VADCOPY.ASM
 Usage: DISKCOPY source: target: [/V]	使い方: DISKCOPY source: target: [/V]
        DISKCOPY source: /T (read-only diagnostic)	        DISKCOPY source: /T (読み取り専用の診断)
+       Use 5.25-inch floppy drives.	        5.25 インチ FD ドライブを指定してください。
 Not enough conventional memory.	コンベンショナルメモリが足りません
 Cannot select or identify media mode.	ディスク形式を識別または設定できません
+DISKCOPY supports only 5.25-inch floppy drives.	DISKCOPY は 5.25 インチ FD ドライブ専用です。
 Insert SOURCE diskette in drive $	コピー元ディスクを入れてください。ドライブ $
 Target data will be destroyed.	コピー先の全データを消去します!
 Insert TARGET diskette in drive $	コピー先ディスクを入れてください。ドライブ $

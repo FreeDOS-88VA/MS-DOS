@@ -2,10 +2,10 @@
 
 ; SPDX-License-Identifier: MIT
 ;
-; FORMAT A:|B: [/S] [/V:label]
+; FORMAT d: [/S] [/V:label] (5.25-inch floppy)
 ; FORMAT d:|/H0|/H1 [/S] [/V:label]  (SASI, NEC VA FAT12)
 ;
-; Formats a 2HD diskette in drive A: or B: with 1024-byte sectors, 8
+; Formats a 2HD diskette with 1024-byte sectors, 8
 ; sectors per track, 80 cylinders and 2 heads (1,280 sectors), writes the
 ; PC-88VA boot sector, two empty FATs and an empty root directory.  /S also
 ; copies IO.SYS, MSDOS.SYS and COMMAND.COM from the current drive; /V sets
@@ -26,7 +26,7 @@ LBLNAME DB      11 DUP (' ')
 HASLBL  DB      0
 WORKSEG DW      0               ;8 KB sector buffer.
 
-S_USAGE DB      'Usage: FORMAT A:|B: [/S] [/V:label]',13,10
+S_USAGE DB      'Usage: FORMAT d: [/S] [/V:label] (5.25-inch floppy)',13,10
         DB      '       FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)',13,10,'$'
 S_INS1  DB      'Insert new diskette for drive $'
 S_INS2  DB      ':',13,10,'and press ENTER when ready...$'
@@ -45,7 +45,7 @@ S_CUR   DB      'Cannot format the current drive with /S',13,10,'$'
 ; the .COM segment, so run on a stack inside the program.
 MAIN:   MOV     SP,OFFSET STKTOP
         CLD
-        MOV     SI,81H          ;DISKCOPY's GETDRV only accepts A:/B:.
+        MOV     SI,81H          ;Parse the drive letter or raw SASI switch.
 FMTSKIP:LODSB
         CMP     AL,' '
         JE      FMTSKIP
