@@ -70,21 +70,24 @@ SYSMAIN:MOV     AX,OFFSET ENDPROG+15
         MOV     [NEXTSEG],AX
         MOV     AH,19H
         INT     21H
+        ADD     AL,'A'
+        MOV     [SOURCE],AL
+        MOV     AL,[DRV]
+        CALL    FLOPID
+        JNC     SYSFD
+        JMP     HDSYS           ;SASI may need journal recovery first.
+SYSFD:  MOV     [FDUNIT],AL
         CMP     [D5OP],0
-        JNE     LOADIT
-        CMP     [DRV],1
-        JA      LOADIT          ;SASI may need journal recovery first.
-        CMP     AL,[DRV]
-        JNE     LOADIT
+        JE      SYSFDOP
+        JMP     USAGE
+SYSFDOP:MOV     AL,[DRV]
+        ADD     AL,'A'
+        CMP     AL,[SOURCE]
+        JNE     FLOPPY
         MOV     DX,OFFSET S_SAME
         JMP     ERROR
-LOADIT: ADD     AL,'A'
-        MOV     [SOURCE],AL
-        CMP     [DRV],1
-        JA      HDSYS
-        CMP     [D5OP],0
-        JNE     USAGE
-FLOPPY: MOV     CX,NSYS         ;Include COMMAND.COM for standalone boot.
+FLOPPY: MOV     AL,[SOURCE]
+        MOV     CX,NSYS         ;Include COMMAND.COM for standalone boot.
         CALL    LOADSYS
         JC      ERROR
         CALL    SETMODE

@@ -3,10 +3,18 @@
 TDDEV   DW      -1,-1
         DW      2040H
         DW      STRATEGY,TDINT
-TDUNITS DB      0
+TDDEVN  DB      0
         DB      7 DUP (0)
+TDDEV1  DW      -1,-1
+        DW      2040H,STRATEGY,TDINT1
+        DB      1,7 DUP (0)
+TDUNITS DB      0               ;Physical units, not this header's count.
+TDBIAS  DB      0
 
-TDINT:  PUSH    SI
+TDINT1: MOV     CS:[TDBIAS],1
+        JMP     SHORT TDENTRY
+TDINT:  MOV     CS:[TDBIAS],0
+TDENTRY:PUSH    SI
         MOV     SI,OFFSET TDTABLE
         JMP     ENTRY
 TDTABLE DW      TDINIT,TDMEDIA,TDBUILD,CMDERR,TDIO,CMDERR,TDOK,TDOK
@@ -109,16 +117,28 @@ TDROMFLAGS:
         RET
 
 TDINIT: LDS     BX,[PTRSAV]
-        MOV     AL,CS:[TDUNITS]
-        MOV     [BX+INITUNITS],AL
-        MOV     WORD PTR [BX+INITBPB],OFFSET TDARRAY
+        MOV     AL,CS:[TDDEVN]
+        MOV     DX,OFFSET TDARRAY
+        CMP     CS:[TDBIAS],0
+        JE      TDINIT1
+        MOV     AL,1
+        ADD     DX,2
+TDINIT1:MOV     [BX+INITUNITS],AL
+        MOV     [BX+INITBPB],DX
         MOV     WORD PTR [BX+INITBPB+2],CS
 TDOK:   XOR     AL,AL
         JMP     EXIT
 
 ; AL = request unit. Return BH = BIOS unit, SI = pointer to its state.
-TDFIND: CMP     AL,[TDUNITS]
-        JB      TDFOUND
+TDFIND: MOV     BH,[TDDEVN]
+        CMP     [TDBIAS],0
+        JE      TDCHECK
+        MOV     BH,1
+TDCHECK:CMP     AL,BH
+        JAE     TDBADUNIT
+        ADD     AL,[TDBIAS]
+        JMP     SHORT TDFOUND
+TDBADUNIT:
         POP     AX
         JMP     BADUNIT
 TDFOUND:MOV     BH,AL

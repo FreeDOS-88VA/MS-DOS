@@ -2523,6 +2523,8 @@ DSK_GIO:
         POP     DS
         CMP     AH,0F0H         ;VA FORMAT: boot-time SASI mount bitmap.
         JE      GIO_SASI
+        CMP     AH,0F5H         ;Physical 5.25-inch unit, not DOS letter.
+        JE      GIO_FDID
         CMP     AH,60H
         JE      GIO_GDP
         CMP     AH,61H
@@ -2540,6 +2542,11 @@ DSK_GIO:
         JE      GIO_OK
 GIO_BAD:
         JMP     CMDERR
+GIO_FDID:
+        MOV     AH,0D6H
+        OR      AL,80H
+        MOV     ES:[DI],AX
+        JMP     GIO_OK
 GIO_SASI:
         MOV     AX,WORD PTR [SASIMAP]    ;Low: mounted targets. High: interface tag.
         MOV     ES:[DI],AX
@@ -2626,8 +2633,14 @@ RESEND  LABEL   BYTE            ;End of resident BIOS without SASI.
 ; uses the stack it inherits, so that stack must lie outside IO.SYS.
 HWINIT: CLD
         CMP     AX,5648H        ;VAHDBOOT marker; BL is the SASI target.
-        JNE     HWFLPY
+        JNE     HWTD
         MOV     CS:[HDBOOTTARGET],BL
+        JMP     SHORT HWFLPY
+HWTD:   CMP     AX,5654H        ;VATDBOOT marker; only BD0 is bootable.
+        JNE     HWFLPY
+        OR      BL,BL
+        JNZ     HWFLPY
+        MOV     CS:[TDBOOT],1
 HWFLPY: XOR     AX,AX
         MOV     ES,AX
         MOV     AX,ES:[33H*4]
@@ -2646,7 +2659,13 @@ HWFLPY: XOR     AX,AX
         POP     DS
         MOV     [HDMEM],AX
         CALL    TDDISCOVER      ;Count before assigning the SASI boot letter.
-        CALL    HDDISCOVER
+        CMP     [TDBOOT],0
+        JE      HWDISC
+        CMP     [TDUNITS],0
+        JNE     HWDISC
+        MOV     SI,OFFSET TDBOOTMSG
+        JMP     HWBOOTMSG
+HWDISC: CALL    HDDISCOVER
         CALL    TDLINK          ;Splice before SASI; preserves DI.
         MOV     AL,[HDBOOTDRV]
         OR      AL,AL
@@ -2685,13 +2704,14 @@ HWSIZE: ADD     AX,15
 
 HDBOOTFAIL:
         MOV     SI,OFFSET HDBOOTMSG
-        MOV     DX,8000H
+HWBOOTMSG:MOV   DX,8000H
         MOV     AH,2
         INT     83H
 HDSTOP: CLI
         HLT
         JMP     HDSTOP
 HDBOOTMSG DB    13,10,'SASI boot volume did not mount',13,10,0
+TDBOOTMSG DB    13,10,'2TD boot drive not found',13,10,0
 
 ; J0.1 text-BIOS split. Define the ROM strings for display only; the
 ; DOS input queue and expansion continue to use CONKEYS/CONEDIT.

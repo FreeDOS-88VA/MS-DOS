@@ -125,10 +125,14 @@ OPTEND: MOV     AX,OFFSET ENDPROG+15
         MOV     [WORKSEG],AX
         ADD     AX,200H
         MOV     [NEXTSEG],AX
-        CMP     [DRV],1
-        JBE     @F
-        JMP     SASIFORM
-@@:     CMP     [OPTSYS],0
+        MOV     AL,[DRV]
+        CMP     AL,0FFH
+        JE      FMTNONFD
+        CALL    FLOPID
+        JNC     FMTFD
+FMTNONFD:JMP    SASIFORM
+FMTFD:  MOV     [FDUNIT],AL
+        CMP     [OPTSYS],0
         JE      ASK
         MOV     AH,19H          ;Current drive is the source.
         INT     21H
@@ -440,8 +444,12 @@ HSELECT:CMP     [DRV],0FFH
 HRAW:   MOV     BL,1            ;VA floppy driver knows the boot-time map.
         MOV     CL,0F0H
         CALL    HIOCTL
+        JNC     HRAWMAP
+        MOV     BL,2            ;First floppy is B: after a 2TD boot.
+        MOV     CL,0F0H
+        CALL    HIOCTL
         JC      HBAD
-        CMP     BYTE PTR [FIO+1],0D3H
+HRAWMAP:CMP     BYTE PTR [FIO+1],0D3H
         JNE     HBAD
         MOV     AL,1
         MOV     CL,[FTARGET]

@@ -42,10 +42,8 @@ ARG2:   CALL    GETDRV
 ARGEND: CALL    SPACE
         CMP     BYTE PTR [SI],13
         JNE     USAGE
-        CMP     [SOURCE],1      ;Only the two INT 80h floppy slots.
-        JA      NOTFLOPPY
-        CMP     [TARGET],1
-        JA      NOTFLOPPY
+        CALL    RESOLVE
+        JC      NOTFLOPPY
         ; Place the 1 KiB format/verify slot on a physical 1 KiB boundary.
         ; The remaining allocation holds either fixed slots or packed tracks.
         MOV     AX,OFFSET STACKTOP+15
@@ -344,6 +342,25 @@ IDSWORDS:
         MOV     CL,[NUMIDS]
         SHL     CX,1
         RET
+
+RESOLVE:MOV     AL,[SOURCE]
+        CALL    FLOPID
+        JC      RESDONE
+        MOV     AH,[SOURCE]
+        SUB     AH,AL
+        MOV     [LETTERBASE],AH
+        MOV     [SOURCE],AL
+        MOV     [DRIVE],AL
+        CMP     [DIAG],0
+        JNE     RESOK
+        MOV     AL,[TARGET]
+        CALL    FLOPID
+        JC      RESDONE
+        MOV     [TARGET],AL
+RESOK:  CLC
+RESDONE:RET
+        INCLUDE VAFLID.INC
+LETTERBASE DB   0
 
 GETDRV: CALL    SPACE
         LODSB
@@ -752,6 +769,7 @@ INSERTTARGET:
 INSERT: MOV     [DRIVE],AL
         CALL    MESSAGE
         MOV     AL,[DRIVE]
+        ADD     AL,[LETTERBASE]
         ADD     AL,'A'
         MOV     [LETTER],AL
         MOV     DX,OFFSET INSERTEND

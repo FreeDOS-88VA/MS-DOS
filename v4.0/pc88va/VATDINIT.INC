@@ -56,12 +56,27 @@ TDPRESENT:
         JMP     SHORT TDPROBE
 TDDONE: RET
 
-TDLINK: CMP     [TDUNITS],0
-        JE      TDLRET
+TDLINK: MOV     AL,[TDUNITS]
+        OR      AL,AL
+        JZ      TDLRET
+        MOV     [TDDEVN],AL
+        MOV     BX,OFFSET TDDEV
+        CMP     [TDBOOT],0
+        JE      TDLSPLICE
+        MOV     [TDDEVN],1
+        MOV     WORD PTR [TIMDEV],OFFSET TDDEV
+        MOV     WORD PTR [TDDEV],OFFSET DSKDEV
+        MOV     WORD PTR [TDDEV+2],CS
+        CMP     AL,2
+        JB      TDLRET
+        MOV     BX,OFFSET TDDEV1
+TDLSPLICE:
         MOV     AX,WORD PTR [DSKDEV]
-        MOV     WORD PTR [TDDEV],AX
+        MOV     [BX],AX
         MOV     AX,WORD PTR [DSKDEV+2]
-        MOV     WORD PTR [TDDEV+2],AX
-        MOV     WORD PTR [DSKDEV],OFFSET TDDEV
+        MOV     [BX+2],AX
+        MOV     WORD PTR [DSKDEV],BX
         MOV     WORD PTR [DSKDEV+2],CS
 TDLRET: RET
+
+TDBOOT  DB      0
