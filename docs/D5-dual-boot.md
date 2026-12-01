@@ -99,6 +99,7 @@ On both models, both PC-Engine installations reached `Ready` and ran
 `DIR` with the distribution template's `CONFIG.SYS` (`FILES`, `BUFFERS`,
 `LASTDRIVE`) and `AUTOEXEC.BAT` (`@ECHO OFF`, `PATH`, `PROMPT`, `VER`)
 in the root. No startup-file swap was needed for those tested files.
+The scratch disks ran `VER` from `AUTOEXEC.BAT`; the release disk does not.
 With a second fixture, both versions read the `CONFIG.SYS` data sector
 in the SASI trace and executed an `ECHO` marker from `AUTOEXEC.BAT`.
 The `DEVICE=` line naming an absent driver did not report a visible
