@@ -356,7 +356,9 @@ as on NEC 3.3D (built-in GRPH codes 80h–9Fh, E0h–F7h from physical keys; FFx
 
 R2 ([one-command build](R2-make-build.md)): bring the disk builder into
 this tree and produce the D88, XZ, checksums and reproducible offline
-source archive for `msdos4-va.4`.
+source archive for `msdos4-va.4`. Accepted 2026-12-01 (pi review; the
+release disk keeps all 39 preview 3 files, `SPEED.COM` byte-identical;
+single R1 sign-on; offline tarball rebuild byte-identical; Python 3.8+).
 
 R1 accepted 2026-11-21 (`docs/R1-boot-banner.md`): the boot COMMAND
 prints `日本語MS-DOS version 4.00 Release <YYYYMMDD> (<track>, <8-hex>)`,
