@@ -52,14 +52,8 @@ FAIL:   PUSH    CS
         MOV     DX,8000H
         MOV     AH,2
         INT     83H
-REBOOT: MOV     AH,0AH
-        INT     82H
-        JC      REBOOT
-        MOV     AH,9
-        INT     82H
-        CLI
-        DB      0EAH            ;Architectural reset vector: restart ROM boot.
-        DW      0,0FFFFH
+        JMP     SHORT REBOOT
+        DB      2 DUP (90H)     ;Keep READSEC at the released D5 offset.
 ; AX = logical LBA, ES:BP = 1 KiB aligned DMA buffer. No transfer
 ; can cross a physical 64 KiB boundary, including the last file sector.
 READSEC:MOV     CX,AX
@@ -74,8 +68,20 @@ READSEC:MOV     CX,AX
         POP     AX
         RET
 
-MSG     DB      'Cannot boot MS-DOS from SASI target 0',13,10
-        DB      'New disk? Press key.',13,10,0
+; The D5 upgrade writes only block 0. Keep stage-2 call targets and
+; offsets fixed by replacing the old 40-byte diagnostic in place.
+MSG     DB      'SASI error. Press key',13,10,0
+REBOOT: MOV     AH,0AH
+        INT     82H
+        JC      REBOOT
+        MOV     AH,9
+        INT     82H
+        CLI
+        DB      0EAH            ;Architectural reset vector: restart ROM boot.
+        DW      0,0FFFFH
+        IF      ($-MSG) NE 40
+        .ERR
+        ENDIF
 MENUNAME DB     'BOOTMENUSYS'
         INCLUDE VAMENUSZ.INC     ;Generated from VAMENU.ASM.
 
@@ -116,6 +122,9 @@ MENUERR:MOV     SI,OFFSET MENUBAD
         MOV     AH,2
         INT     83H
         JMP     SHORT MENUEND
+        IF      ($-IPL) GT 255
+        .ERR
+        ENDIF
         ORG     255
 MENUFLAG DB     0               ;Opt-in; a plain FORMAT /S stays on the D4 path.
         ORG     512
