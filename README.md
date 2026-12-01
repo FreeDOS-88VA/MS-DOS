@@ -9,6 +9,12 @@ The MS-DOS v1.25 and v2.0 files [were originally shared at the Computer History 
 
 ## NEC PC-88VA port
 
+Run `make` to produce the Japanese 2HD disk and its `.xz` copy in `out/`.
+You need a C compiler, GNU make, Python 3.8+, and xz. A Git checkout also
+needs Git to fetch the locked emu2 source on the first build; the source
+tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
+`make check`, `make dist`, and `make clean`.
+
 For the SASI boot menu, PC-Engine capture procedure, and current test limits,
 see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
