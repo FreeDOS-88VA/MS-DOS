@@ -94,3 +94,28 @@ Rerun on an R2 `make`-built disk, with the `d6` banner. A byte-checked 64 KiB re
 During a 1 MiB `COPY` to D:, vaeg replaced the destination after data writes with a dirty FAT buffer still pending. `Retry` with the replacement mounted prompted again and left the replacement image byte-identical. Returning the original and choosing `Retry` completed the copy byte-exactly; `CHKDSK D:` reported no errors. Reseating the same image at the corresponding I/O point also completed after `Retry`. A separate clean swap read the replacement contents without rebooting.
 
 With two BD units attached and empty at SASI boot, the default was E:. After inserting the 2TD media, `DIR` and `CHKDSK` ran on E: (SASI), C: (BD0), and D: (BD1); the two empty floppy slots still reported not ready as A: and B:. The floppy-boot run saw the same letters, with A: the default. See `~/work/pc88va/tmp/d6/D6-stage2-fix-report.md` for timing, screen text, and remaining test limits.
+
+## Stage 3 ROM checkpoint
+
+VA2, 640 KiB, one configured BD unit, pinned vaeg main `68bb0fd3`. Each row was tried at reset with either a known-bootable 5.25-inch MS-DOS floppy and no SASI, or a known-bootable SASI MS-DOS disk and no floppy. Both MS-DOS fixtures came from the stage 2 `make` build; the SASI fixture had been installed with `SYS`. BD0 media had native 512-byte sectors with IDs. See `~/work/pc88va/tmp/d6/stage3-matrix.log` and the individual `stage3/*/screen.txt` captures.
+
+| BD0 medium | Bootable floppy present | No floppy; bootable SASI present |
+|---|---|---|
+| PC-Engine 1.1 data disk | MS-DOS from floppy | No DOS banner; did not reach SASI |
+| Synthetic factory-state equivalent (zero payloads, native IDs present) | MS-DOS from floppy | No DOS banner; did not reach SASI |
+| Empty drive | MS-DOS from floppy | MS-DOS from SASI |
+| PC-Engine 1.1 `SYS` disk | MS-DOS from floppy | PC-Engine from BD0 (`Ready`) |
+
+For this configuration a bootable 5.25-inch disk wins even over a bootable BD0 disk; BD0 wins over SASI if the ROM can read the first native sector. This does not establish priority for a different ROM setup or for a floppy that is present but cannot boot. In particular, a *readable* but non-system BD0 disk prevents SASI boot. This requires an IPL on `FORMAT` even without `/S`, as specified.
+
+The ROM checks unit 0 ready, reads physical track 0, sector 1 via the 2TD BIOS, and jumps to the start of the 512-byte sector if the read succeeds. It does not test the contents, require a magic value, or parse a BPB. A project-written loop in an otherwise zero sector with no signature reached its breakpoint when no floppy was mounted. Load and entry are `3000:0000` (RAM). In the capture `ES=SS=3000h`, `BP=0`, `SP=FFFAh`, `DS=0040h`, `AX=0001h`, `BX=0070h` (BH=BD0), `CX=0`, `DX=0100h` and IF set. These are observations, not preserved input parameters; set the IPL's own segments, stack, direction and explicit BD0 native mode. The transfer to the IPL is a jump, not a call. A scratch `RETF` sector did not reach SASI when booted without a floppy, so returning to select another device is not a supported handoff. Any chain must perform its own documented BIOS reads (or prove a supported boot entry), without depending on ROM-internal entry addresses.
+
+### Chain feasibility (scratch prototype, not the shipped IPL)
+
+A project-written test sector relocated itself out of the boot buffer and used BIOS reads to fill that buffer from the next device. With no floppy, it loaded the first two 256-byte blocks of the existing MS-DOS SASI IPL via INT 81h and transferred to it; the SASI build reached its prompt with D: as the default. With neither device present it printed a message asking for a system floppy and a key; mounting a 2HD system floppy and pressing Enter caused the test sector to read that floppy via INT 80h and boot to `A:\>`. These trials used make-built stage 2 system fixtures. See `stage3/chain-sasi/chained.txt`, `stage3/chain-retry/{before,after}.txt` under the scratch path. They demonstrate chain feasibility using public BIOS services, not a general bootability test for third-party IPLs. The final chain must distinguish an installed SASI IPL from a readable data disk and avoid jumping into an unvalidated read.
+
+### Copy performance
+
+A scratch build of the same vaeg revision logged host monotonic timestamps at COPY and BIOS call entry. In one sequential, byte-checked 1 MiB round trip, 2TD→SASI took 12.20 s and SASI→2TD took 1.48 s. In the slow direction 11.55 s elapsed between INT 81h write entries and the next traced BIOS call or end of COPY; only 0.63 s elapsed after the 2TD data read entries. These intervals include DOS/emulator work between calls; they are not firmware-return timestamps. The storage path in vaeg calls `file_flush` after each physical SASI block write and its SDL2/Linux `file_flush` calls `fsync`; the read path has no corresponding sync. This explains why the slow direction persists after batching 2TD reads, and why its wall time varies between runs. A separate Linux `strace` run recorded 4,112 `fsync` calls on the destination HDI (4,096 256-byte payload blocks plus 16 metadata blocks), totaling 23.19 s out of the 28.74 s COPY. No change to the 2TD driver is indicated. Raw timings are in `fix/stage3-perf/run.log` and `fix/stage3-strace/{run.log,fsync.log}` under the scratch path.
+
+NOT RUN at this checkpoint: other ROM setups, VA3 and physical hardware; product 2TD IPL/FORMAT/SYS, device-letter and interchange gates; the stage 3 regression suite. The scratch chain prototype does not install or load MS-DOS from a 2TD filesystem.
