@@ -1,0 +1,23 @@
+Building MS-DOS 4.0 for the NEC PC-88VA
+
+On a POSIX host, install a C compiler, GNU make, Python 3.8 or later,
+and xz. A Git checkout additionally needs Git and first-build access to
+https://github.com/dmsc/emu2 (unless build/emu2 is already at the locked
+commit). The source tarball bundles emu2 and needs neither Git nor a
+network connection. No NEC ROM or disk image is needed to build.
+
+Run `make` from this directory. The Japanese distribution disk, its XZ
+copy, and SHA256SUMS appear in out/. `make check` verifies the bundled
+DOS tools and both outputs without rebuilding; `make check all` builds
+before checking, even with -j. A new build invalidates the previous disk
+outputs. `make clean` removes build/ and out/.
+
+From the checkout, `make dist` creates out/msdos4-va-4-src.tar.xz. Set
+VERSION=N to change the archive version. To build the optional English
+message variant instead, run `make MESSAGES=en` after extraction or in
+the checkout. The source tarball always defaults to Japanese messages.
+
+The MS-DOS sources and PC-88VA port code are MIT (LICENSE).
+pc88va/build/ and the top-level Makefile are GPL-2.0-or-later
+(see pc88va/build/COPYING).
+Bundled emu2 retains its own licence (vendor/emu2/LICENSE).
