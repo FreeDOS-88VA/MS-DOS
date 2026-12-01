@@ -37,7 +37,7 @@ Some old DOS chains were left allocated; check the volume with CHKDSK.	一部の
 Not enough free SASI clusters for both sets of DOS files.	新旧の DOS ファイルを置くための空きクラスタが SASI にありません。
 @pc88va/VAFORMAT.ASM
 Usage: FORMAT A:|B: [/S] [/V:label]	使い方: FORMAT A:|B: [/S] [/V:label]
-       FORMAT d:|/H0|/H1 [/S] [/V:label] (SASI)	        FORMAT d:|/H0|/H1 [/S] [/V:label] (SASI)
+       FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)	        FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)
 Insert new diskette for drive $	新しいディスクを入れてください。ドライブ $
 and press ENTER when ready...$	準備ができたら ENTER を押してください...$
 Formatting...$	初期化中...$

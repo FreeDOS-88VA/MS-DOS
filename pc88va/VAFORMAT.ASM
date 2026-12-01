@@ -27,7 +27,7 @@ HASLBL  DB      0
 WORKSEG DW      0               ;8 KB sector buffer.
 
 S_USAGE DB      'Usage: FORMAT A:|B: [/S] [/V:label]',13,10
-        DB      '       FORMAT d:|/H0|/H1 [/S] [/V:label] (SASI)',13,10,'$'
+        DB      '       FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)',13,10,'$'
 S_INS1  DB      'Insert new diskette for drive $'
 S_INS2  DB      ':',13,10,'and press ENTER when ready...$'
 S_FMT   DB      'Formatting...$'
@@ -38,7 +38,6 @@ S_FAIL  DB      13,10,'Format failure',13,10,'$'
 S_TOT   DB      ' bytes total disk space',13,10,'$'
 S_SYS   DB      ' bytes used by system',13,10,'$'
 S_AVL   DB      ' bytes available on disk',13,10,'$'
-S_TD    DB      'FORMAT does not support 2TD drives in this build.',13,10,'$'
 TDID    DW      0
 S_CUR   DB      'Cannot format the current drive with /S',13,10,'$'
 
@@ -408,10 +407,7 @@ SASIFORM:
         JC      SFNOTTD
         CMP     [TDID],0D6BDH
         JNE     SFNOTTD
-        MOV     DX,OFFSET S_TD
-        CALL    PUTS
-        MOV     AX,4C01H
-        INT     21H
+        JMP     TDFORM
 SFNOTTD:MOV     AX,[WORKSEG]    ;Align physical DMA buffer to 1024 bytes.
         ADD     AX,63
         AND     AX,0FFC0H
@@ -656,6 +652,8 @@ HIDA:   RET
 HIDFAIL:STC
         RET
         INCLUDE VAHDFMT.INC
+        INCLUDE VATDINST.INC
+        INCLUDE VATDFMT.INC
 
         DW      256 DUP (0)
 STKTOP  LABEL   WORD

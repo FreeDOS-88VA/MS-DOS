@@ -31,8 +31,9 @@ TDPENDING EQU   2               ;DOS has not accepted a media change.
 TDKNOWN EQU     3               ;Both native identity sectors are known.
 TDIDPTR EQU     4
 TDROOT  EQU     15              ;Native first root sector (LBA).
-TDBD    DW      0,1,OFFSET TDID0,0,1,OFFSET TDID1
-TDBDSIZE EQU    6
+TDSESSION EQU   6               ;Raw native write session; cleared on change.
+TDBD    DW      0,1,OFFSET TDID0,0,0,1,OFFSET TDID1,0
+TDBDSIZE EQU    8
 TDARRAY DW      TDNATIVE,TDNATIVE
 TDNATIVE DW     512
         DB      8
@@ -156,6 +157,7 @@ TDCHANGE:
         CALL    TDROM
         JNC     TDCHRET
         MOV     BYTE PTR [SI+TDPENDING],1
+        MOV     BYTE PTR [SI+TDSESSION],0
 TDCHRET:RET
 TDMEDIA:CALL    TDFIND
         CALL    TDCHANGE
@@ -347,9 +349,12 @@ TDIDENT:CALL    TDFIND
         CMP     AH,67H
         JE      TDACCESS
         CMP     AH,0F3H         ;Private identity, no media needed.
-        JNE     TDBADCMD
+        JNE     TDNOTID
         MOV     WORD PTR ES:[DI],0D6BDH
         JMP     TDOK
+TDNOTID:CMP     AH,0F4H
+        JNE     TDBADCMD
+        JMP     TDRAW
 TDACCESS:JMP    GIO_GAF
 TDBADCMD:
         JMP     CMDERR
@@ -747,6 +752,8 @@ TDMAP:  MOV     AL,12
         POP     BX
 TDMAPRET:RET
 TDERRORS DB     12,12,12,2,2,0,4,4,8,6,6,7,8,12,12,12
+
+        INCLUDE VATDRAW.INC
 
 ; IO.SYS loads at 1000:0. Align for a 1024-byte 2HD sector as well.
         DB      ((-($-INIT)) AND 1023) DUP (0)
