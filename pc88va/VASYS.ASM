@@ -1,7 +1,7 @@
         TITLE   SYS for MS-DOS on the PC-88VA
 ; SPDX-License-Identifier: MIT
-; Transfer the system from the current drive to a 2HD floppy or a
-; mounted NEC-layout SASI volume. Both IPLs follow the FAT.
+; Transfer the system from the current drive to a 2HD floppy, native
+; 2TD, or mounted NEC-layout SASI volume. The IPLs follow the FAT.
 
 CODE    SEGMENT BYTE PUBLIC 'CODE'
         ASSUME  CS:CODE,DS:CODE,ES:CODE,SS:CODE
@@ -17,7 +17,6 @@ S_USAGE DB      'Usage: SYS d: [/L | /P | /C | /D n] (switches for SASI only)',1
 S_SAME  DB      'Cannot SYS to the current drive',13,10,'$'
 S_BAD   DB      'Target disk is not a PC-88VA 2HD MS-DOS disk',13,10,'$'
 S_IOERR DB      'Disk error on the target drive',13,10,'$'
-S_TD    DB      'SYS does not support 2TD drives in this build.',13,10,'$'
 TDID    DW      0
 S_NEC   DB      'Target is not a mounted NEC-layout SASI volume',13,10,'$'
 S_BOOT  DB      'Cannot SYS to the boot drive',13,10,'$'
@@ -144,8 +143,7 @@ HDSYS:  MOV     [TDID],0
         JC      SYSNOTTD
         CMP     [TDID],0D6BDH
         JNE     SYSNOTTD
-        MOV     DX,OFFSET S_TD
-        JMP     ERROR
+        JMP     TDSYS
 SYSNOTTD:MOV    BL,[DRV]
         INC     BL
         MOV     CL,0F2H
@@ -272,6 +270,8 @@ SYSSWAP EQU     1
         INCLUDE VAMENUIN.INC
         INCLUDE VASYSSW.INC
         INCLUDE VASYSCK.INC
+        INCLUDE VATDINST.INC
+        INCLUDE VATDSYS.INC
         DW      256 DUP (0)
 STKTOP  LABEL   WORD
 ENDPROG LABEL   BYTE
