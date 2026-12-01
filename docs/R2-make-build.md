@@ -10,7 +10,7 @@ hashes without rebuilding. `make clean` removes `build/` and `out/`.
 The build reads tracked files from the checkout, including local edits
 (stage new inputs first). The R1 banner identifies HEAD with its
 commit date in JST. A `topic/<milestone>-…` branch supplies the milestone
-track; release and other checkouts use `main`. The tarball's `VERSION`
+track; release, detached HEAD, and other checkouts use `main`. The tarball's `VERSION`
 records the checkout identity so the extracted build needs no Git.
 Use a clean release checkout when preparing release assets.
 
@@ -28,16 +28,21 @@ a generated disk, or NEC media or ROMs.
 
 The preview-3 FreeDOS builder pin `1ed657b` already has KEY (J0.5),
 the release banner (R1), JFP (J3a), DISKCOPY (D1), HDD boot (D4),
-SPEED (A1), and Japanese messages (J4), in that upstream integration
-order. The accepted D5.1 disk instead uses the D5.1 scratch builder:
-J0.5/R1/J3a/J4 plus D1 → D4 → D5, including the menu size/CRC includes
-and R1's `VER` in `AUTOEXEC.BAT`, without the A1 addition of
-`SPEED.COM`. R2 folds in that D5.1 recipe and selects Japanese messages
-by default; reapplying the preview-3 patches on top would not reproduce
-the D5.1 disk inventory.
+SPEED (A1), and Japanese messages (J4). The in-tree recipe retains these
+alongside the D5/D5.1 HDD menu build (including generated size and CRC
+includes) and the startup `VER` from the D5.1 recipe. The default disk
+uses Japanese messages and has a Shift-JIS `README.TXT` with DOS line
+endings.
 
-For the R2 gate, compare against the D5.1 scratch builder with the same
-commit and track and `--messages ja`, then compare the extracted offline
-build against that same D88. Run `make dist` twice and compare archives.
-On vaeg m153, check the banner and `A:\>` on both VA and VA2, then run
-`DIR`, `MEM`, and `CHKDSK A:`.
+The R2 gate is a superset of the shipped `msdos4-va.3` disk: compare
+all FAT root files byte for byte, including hidden/system files.
+Account for each changed file (accepted source changes after
+`d71a77e2`, release identity, and the R2 disk README refresh).
+`SPEED.COM` must match preview 3 while its source is unchanged.
+
+Build with `make` in Git, run `make check`, and run `make dist` twice
+and compare archive hashes. Check `VERSION` against Git's commit and
+track and verify that the extracted offline build produces the same
+D88. Verify the topic banner and the `main` banner from a detached
+release checkout. On VAEG m153, boot VA and VA2 to `A:\>` and run
+`DIR`, `MEM`, `CHKDSK A:`, `SPEED`, and `SPEED 9600`.

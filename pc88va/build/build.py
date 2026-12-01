@@ -8,8 +8,7 @@ tools (NMAKE, BUILDIDX, BUILDMSG, NOSRVBLD, MASM 5.10, CL, LINK 3.65,
 EXE2BIN) running under emu2 built from its pinned source.  NMAKE builds
 MSDOS.SYS, the SYSINIT objects, the utilities and COUNTRY.SYS from their
 original makefiles; the PC-88VA BIOS part of IO.SYS, the boot sector and
-FORMAT/SYS/KEY come from pc88va/ and v4.0/pc88va/.
-
+machine-specific utilities come from pc88va/ and v4.0/pc88va/.
 """
 import argparse
 import json
@@ -312,7 +311,7 @@ def main():
     dos.run(va, va / 'LINK.EXE', 'VABOOT,VABOOT.EXE;')
     boot = mz_image(expect(va / 'VABOOT.EXE'))
     (va / 'VABOOT.INC').write_bytes(boot_include(boot))
-    for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY'):
+    for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY', 'VASPEED'):
         dos.run(va, va / 'MASM.EXE', module + ';')
     (va / 'IO.LNK').write_bytes(('VAIO+' + '+'.join(SYSINIT_OBJECTS) + ',IO.EXE,IO.MAP;\r\n')
                                 .encode('ascii'))
@@ -322,11 +321,13 @@ def main():
     dos.run(va, va / 'LINK.EXE', 'VAKEY,VAKEY.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VAJFP,VAJFP.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VADCOPY,VADCOPY.EXE;')
+    dos.run(va, va / 'LINK.EXE', 'VASPEED,VASPEED.EXE;')
     iosys = mz_image(expect(va / 'IO.EXE'), base=BIOSSEG)
     built['FORMAT.COM'] = mz_image(expect(va / 'VAFORMAT.EXE'), origin=0x100)
     built['SYS.COM'] = mz_image(expect(va / 'VASYS.EXE'), origin=0x100)
     built['JFP.COM'] = mz_image(expect(va / 'VAJFP.EXE'), origin=0x100)
     built['DISKCOPY.COM'] = mz_image(expect(va / 'VADCOPY.EXE'), origin=0x100)
+    built['SPEED.COM'] = mz_image(expect(va / 'VASPEED.EXE'), origin=0x100)
     built['KEY.COM'] = mz_image(expect(va / 'VAKEY.EXE'), origin=0x100)
 
     disk = lock['disk']

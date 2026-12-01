@@ -34,8 +34,8 @@ def identity():
         commit, timestamp = git(ROOT, 'show', '-s', '--no-notes', '--no-show-signature',
                                 '--format=%H%n%ct', 'HEAD', '--').decode().splitlines()
         branch = git(ROOT, 'rev-parse', '--abbrev-ref', 'HEAD').decode().strip()
-        milestone = re.match(r'topic/([a-z][1-9][0-9]*(?:\.[1-9][0-9]*)*'
-                             r'(?:[a-z][0-9]*)?)(?:-|$)', branch)
+        milestone = re.match(r'topic/([a-z](?:0|[1-9][0-9]*)(?:\.[1-9][0-9]*)*'
+                             r'(?:[a-z](?:[1-9][0-9]*)?)?)(?:-|$)', branch)
         track = milestone[1] if milestone and len(milestone[1]) <= 25 else 'main'
         return {'commit': commit, 'track': track, 'timestamp': int(timestamp)}
     return json.loads((ROOT / 'VERSION').read_text())
