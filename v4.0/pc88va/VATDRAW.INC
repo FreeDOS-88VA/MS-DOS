@@ -1,13 +1,16 @@
 ; SPDX-License-Identifier: MIT
 ; Private 08F4h native media maintenance, ES:DI request:
-; DB operation (0 begin, 1 read, 2 write, 3 end), BIOS status on return;
-; DW LBA, sector count, transfer segment (offset zero, 32 KiB aligned).
+; DB operation (0 begin, 1 read, 2 write, 3 end, 4 begin writable),
+; BIOS status on return; DW LBA, sector count, transfer segment.
+; Offset zero, DMA span must not cross a physical 64 KiB page.
 ; One track per operation. No DOS BPB or FAT needed for begin.
 TDRAW:  MOV     AL,0FFH         ;Invalid packet, wrong density or changed disk.
         MOV     ES:[DI+1],AL
         CMP     BYTE PTR ES:[DI],0
+        JE      TDRAWOPEN
+        CMP     BYTE PTR ES:[DI],4
         JNE     TDRAWCHECKEND
-        JMP     TDRAWBEGIN
+TDRAWOPEN:JMP   TDRAWBEGIN
 TDRAWCHECKEND:
         CMP     BYTE PTR ES:[DI],3
         JNE     TDRAWCHECK
@@ -34,9 +37,18 @@ TDRAWCHECK:
         MOV     DH,DL
         INC     DH
         XOR     DL,DL
-        MOV     AX,ES:[DI+6]
-        TEST    AX,07FFH
-        JNZ     TDRAWOK
+        ; At offset zero, enough paragraphs must remain in this DMA page.
+        PUSH    CX
+        MOV     AX,BP
+        MOV     CL,5
+        SHL     AX,CL           ;1..38 sectors -> 32..1216 paragraphs.
+        NEG     AX
+        AND     AX,0FFFH        ;Largest permissible page-relative segment.
+        MOV     CX,ES:[DI+6]
+        AND     CX,0FFFH
+        CMP     CX,AX
+        POP     CX
+        JA      TDRAWOK
         MOV     AX,BP
         XOR     BP,BP
         MOV     AH,ES:[DI]
@@ -84,6 +96,17 @@ TDRAWBEGIN:
         JC      TDRAWSTATUS
         CALL    TDCHANGE
         JC      TDRAWEXIT
+        CMP     BYTE PTR ES:[DI],4
+        JNE     TDRAWREADY
+        MOV     DX,1ECH         ;Controller status: bit 0 = write protect.
+        OR      BH,BH
+        JZ      TDRAWWP
+        ADD     DX,10H
+TDRAWWP:IN      AL,DX
+        MOV     AH,5
+        TEST    AL,1
+        JNZ     TDRAWSTATUS
+TDRAWREADY:
         MOV     BYTE PTR [SI+TDSESSION],1
         JMP     SHORT TDRAWSUCC
 TDRAWEND:

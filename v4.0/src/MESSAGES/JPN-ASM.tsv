@@ -67,10 +67,10 @@ SASI format failed. Reboot before accessing the disk.	SASI 初期化に失敗し
 @pc88va/VADCOPY.ASM
 Usage: DISKCOPY source: target: [/V]	使い方: DISKCOPY source: target: [/V]
        DISKCOPY source: /T (read-only diagnostic)	        DISKCOPY source: /T (読み取り専用の診断)
-       Use 5.25-inch floppy drives.	        5.25 インチ FD ドライブを指定してください。
+       Use two native 2TD media or two 5.25-inch floppies.	       2TD 同士、または 5.25 インチ FD 同士を指定してください。
 Not enough conventional memory.	コンベンショナルメモリが足りません
 Cannot select or identify media mode.	ディスク形式を識別または設定できません
-DISKCOPY supports only 5.25-inch floppy drives.	DISKCOPY は 5.25 インチ FD ドライブ専用です。
+Use matching drive types: native 2TD or 5.25-inch floppy.	2TD 同士、または 5.25 インチ FD 同士を指定してください。
 Insert SOURCE diskette in drive $	コピー元ディスクを入れてください。ドライブ $
 Target data will be destroyed.	コピー先の全データを消去します!
 Insert TARGET diskette in drive $	コピー先ディスクを入れてください。ドライブ $

@@ -25,11 +25,12 @@ ARG1OK: MOV     [SOURCE],AL
         LODSW
         AND     AH,0DFH
         CMP     AX,'T/'
-        JNE     USAGE
+        JNE     BADARGS
         MOV     BYTE PTR [DIAG],1
         JMP     SHORT ARGEND
+BADARGS:JMP     USAGE
 ARG2:   CALL    GETDRV
-        JC      USAGE
+        JC      BADARGS
         MOV     [TARGET],AL
         CALL    SPACE
         CMP     BYTE PTR [SI],13
@@ -42,7 +43,16 @@ ARG2:   CALL    GETDRV
 ARGEND: CALL    SPACE
         CMP     BYTE PTR [SI],13
         JNE     USAGE
-        CALL    RESOLVE
+        MOV     AL,[SOURCE]
+        CALL    TDCTYPE
+        JC      ARGFLPY
+        CMP     [DIAG],0
+        JNE     NOTFLOPPY
+        MOV     AL,[TARGET]
+        CALL    TDCTYPE
+        JC      NOTFLOPPY
+        JMP     TDCOPY
+ARGFLPY:CALL    RESOLVE
         JC      NOTFLOPPY
         ; Place the 1 KiB format/verify slot on a physical 1 KiB boundary.
         ; The remaining allocation holds either fixed slots or packed tracks.
@@ -980,10 +990,10 @@ MSG1:   LODSB
 
 HELP    DB      'Usage: DISKCOPY source: target: [/V]',13,10
         DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10
-        DB      '       Use 5.25-inch floppy drives.',13,10,'$'
+        DB      '       Use two native 2TD media or two 5.25-inch floppies.',13,10,'$'
 NOMEN   DB      'Not enough conventional memory.',13,10,'$'
 NOIDS   DB      'Cannot select or identify media mode.',13,10,'$'
-FLOPPYONLY DB   'DISKCOPY supports only 5.25-inch floppy drives.',13,10,'$'
+FLOPPYONLY DB   'Use matching drive types: native 2TD or 5.25-inch floppy.',13,10,'$'
 SOURCEQ DB      'Insert SOURCE diskette in drive $'
 TARGETQ DB      'Target data will be destroyed.',13,10
         DB      'Insert TARGET diskette in drive $'
@@ -1049,6 +1059,7 @@ IDS     DB      4*NIDMAX DUP (?)
 ERRORS  DB      NIDMAX DUP (?)
 SUMS    DW      NIDMAX DUP (?)
 LINE    DB      10+17*NIDMAX DUP (?)
+        INCLUDE VATDCOPY.INC
         DB      512 DUP (?)
 STACKTOP LABEL  BYTE
 CODE    ENDS
