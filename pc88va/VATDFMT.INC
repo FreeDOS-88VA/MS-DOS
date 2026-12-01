@@ -38,7 +38,22 @@ TDFASK: CALL    HCONFSTDIN
 TDFREFUSE:
         JMP     HREFUSE
 TDFSTART:
-        MOV     DX,OFFSET S_FMT
+        ; Read both metadata tracks before issuing any write. A failure
+        ; here cannot be isolated as a bad data cluster.
+        MOV     AX,[TDWORK]
+        MOV     [TDSEG],AX
+        MOV     [TDNUM],38
+        MOV     [TDLBA],0
+        MOV     AL,1
+        CALL    TDCTL
+        JC      TDFMETAERR
+        MOV     [TDLBA],38
+        MOV     AL,1
+        CALL    TDCTL
+        JNC     TDFZERO
+TDFMETAERR:
+        JMP     TDFFAIL
+TDFZERO:MOV     DX,OFFSET S_FMT
         CALL    PUTS
         MOV     ES,[TDWORK]
         XOR     DI,DI
