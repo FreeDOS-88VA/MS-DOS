@@ -63,7 +63,7 @@ TDFSEC: CALL    TDWRITE
         SUB     AX,76
         JB      TDFABORT        ;Reserved/FAT/root failure.
         CMP     AX,2270*8
-        JAE     TDFABORT        ;Tail sectors are not clusters.
+        JAE     TDFTAIL         ;Tail sectors are not clusters.
         CALL    TDFBADCL
         JMP     SHORT TDFSEC1
 TDFGOOD:INC     [TDGOOD]
@@ -78,6 +78,8 @@ TDFMORE:CMP     [TDLBA],18240
         JMP     SHORT TDFMETA
 TDFABORT:
         JMP     TDFFAIL
+TDFTAIL:MOV     DX,OFFSET S_TDTAIL
+        JMP     TDFERR
 
 TDFMETA:MOV     [TDNUM],1
         MOV     [TDLBA],7       ;Publish the first FAT sector last.
@@ -158,15 +160,13 @@ TDFERR: MOV     AL,3
 ; Only local ID/CRC failures can trigger sector isolation; never treat
 ; a changed disk, unavailable unit, write protection or timeout as bad FAT.
 TDFLOCAL:
-        CMP     AL,6
+        CMP     AL,0F0H         ;Read-back mismatch.
         JE      TDFLOCOK
-        CMP     AL,7
-        JE      TDFLOCOK
-        CMP     AL,9
-        JE      TDFLOCOK
-        CMP     AL,10
-        JE      TDFLOCOK
-        STC
+        CMP     AL,6            ;Int B9h CRC, no data, or address mark.
+        JB      TDFLOCBAD
+        CMP     AL,0CH
+        JBE     TDFLOCOK
+TDFLOCBAD:STC
         RET
 TDFLOCOK:CLC
         RET
@@ -199,6 +199,7 @@ TDFSET1:POP     CX
         RET
 S_TDASK DB      'Erase the native 2TD in drive $'
 S_TDYES DB      ':? Type Y and press Enter: $'
+S_TDTAIL DB     '2TD format failed in the unallocated tail sectors.',13,10,'$'
 TDGOOD  DB      0
 TDBADS  DW      0
 TDFAT   DB      0E9H,0FFH,0FFH,3581 DUP (0)

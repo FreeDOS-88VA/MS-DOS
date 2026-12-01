@@ -86,7 +86,7 @@ TDWRITE:MOV     AX,[TDWORK]
         POP     DI
         POP     SI
         JE      TDWEND          ;Equal leaves CF clear.
-        MOV     AL,9            ;Treat a read-back mismatch as a data error.
+        MOV     AL,0F0H         ;Private read-back mismatch status.
         STC
 TDWEND: RET
 
