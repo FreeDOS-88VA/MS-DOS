@@ -5,7 +5,9 @@ Run `make` in a checkout or in the extracted source tarball. See
 writes the 2HD D88, its single-threaded `xz -9e` copy, and `SHA256SUMS`
 under `out/`. DOS tool logs and the per-file build record stay in
 `build/dos/`. `make check` verifies the locked DOS tools and both output
-hashes without rebuilding. `make clean` removes `build/` and `out/`.
+hashes without rebuilding; `make check all` checks after the build even
+with parallel make. A new build invalidates the previous disk outputs.
+`make clean` removes `build/` and `out/`.
 
 The build reads tracked files from the checkout, including local edits
 (stage new inputs first). The R1 banner identifies HEAD with its
@@ -18,9 +20,10 @@ Use a clean release checkout when preparing release assets.
 original DOS tools), the PC-88VA sources and in-tree builder, `Makefile`,
 `BUILD.txt`, `VERSION`, and the locked emu2 build sources and licence.
 The single top directory is `msdos4-va-4/` by default. The archive uses
-sorted paths, fixed permissions and zero timestamps and owners. MS-DOS
-is MIT-licensed (`LICENSE`); the builder is GPL-2.0-or-later
-(`pc88va/build/COPYING`); emu2 has its own GPL v2 licence in
+sorted paths, fixed permissions and zero timestamps and owners. The
+MS-DOS sources and PC-88VA port code are MIT (`LICENSE`); `pc88va/build/`
+and the top-level `Makefile` are GPL-2.0-or-later (`pc88va/build/COPYING`).
+Emu2 retains its own licence in
 `vendor/emu2/LICENSE`. The archive does not contain an emulator binary,
 a generated disk, or NEC media or ROMs.
 
@@ -30,15 +33,15 @@ The preview-3 FreeDOS builder pin `1ed657b` already has KEY (J0.5),
 the release banner (R1), JFP (J3a), DISKCOPY (D1), HDD boot (D4),
 SPEED (A1), and Japanese messages (J4). The in-tree recipe retains these
 alongside the D5/D5.1 HDD menu build (including generated size and CRC
-includes) and the startup `VER` from the D5.1 recipe. The default disk
-uses Japanese messages and has a Shift-JIS `README.TXT` with DOS line
-endings.
+includes). The release disk keeps preview 3's `AUTOEXEC.BAT`, without a
+startup `VER`, so only the R1 sign-on appears. The default disk uses
+Japanese messages and has a Shift-JIS `README.TXT` with DOS line endings.
 
 The R2 gate is a superset of the shipped `msdos4-va.3` disk: compare
 all FAT root files byte for byte, including hidden/system files.
-Account for each changed file (accepted source changes after
-`d71a77e2`, release identity, and the R2 disk README refresh).
-`SPEED.COM` must match preview 3 while its source is unchanged.
+The only changed files are `COMMAND.COM` (R1 identity), `IO.SYS` (J3d/K1),
+`MSDOS.SYS` (B4), `FORMAT.COM` and `SYS.COM` (D5/D5.1), and `README.TXT`
+(R2 disk README refresh). `SPEED.COM` and `AUTOEXEC.BAT` match preview 3.
 
 Build with `make` in Git, run `make check`, and run `make dist` twice
 and compare archive hashes. Check `VERSION` against Git's commit and

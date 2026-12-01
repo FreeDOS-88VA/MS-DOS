@@ -115,11 +115,14 @@ def verify_emu(path):
 
 
 def xz(output, write):
+    compressor = shutil.which('xz')
+    if compressor is None:
+        raise SystemExit('xz is required; install it or add it to PATH')
     temp = output.with_name(output.name + '.new')
     env = {k: v for k, v in os.environ.items() if k not in ('XZ_DEFAULTS', 'XZ_OPT')}
     try:
         with temp.open('wb') as dest:
-            with subprocess.Popen(['xz', '-9e', '-T1', '-c'], env=env,
+            with subprocess.Popen([compressor, '-9e', '-T1', '-c'], env=env,
                                   stdin=subprocess.PIPE, stdout=dest) as proc:
                 with proc.stdin as stream:
                     write(stream)
@@ -166,18 +169,24 @@ def dist(version):
     print(output.relative_to(ROOT))
 
 
-def sums():
+def disk_names():
     disk = LOCK['disk']['image']
-    return ''.join(f'{digest((OUT / name).read_bytes())}  {name}\n' for name in (disk, disk + '.xz'))
+    return disk, disk + '.xz'
+
+
+def sums(directory):
+    return ''.join(f'{digest((directory / name).read_bytes())}  {name}\n' for name in disk_names())
 
 
 def publish(disk):
     OUT.mkdir(exist_ok=True)
-    xz(OUT / (disk.name + '.xz'), lambda stream: stream.write(disk.read_bytes()))
-    disk.replace(OUT / disk.name)
-    temp = OUT / 'SHA256SUMS.new'
-    temp.write_text(sums(), encoding='ascii')
-    temp.replace(OUT / 'SHA256SUMS')
+    compressed = disk.with_name(disk.name + '.xz')
+    xz(compressed, lambda stream: stream.write(disk.read_bytes()))
+    manifest = disk.with_name('SHA256SUMS')
+    manifest.write_text(sums(disk.parent), encoding='ascii')
+    # Publish the manifest last: only a complete output set can pass check.
+    for path in (disk, compressed, manifest):
+        path.replace(OUT / path.name)
 
 
 def main():
@@ -195,8 +204,11 @@ def main():
     elif args.command == 'publish':
         publish(args.disk)
     else:
+        manifest = OUT / 'SHA256SUMS'
+        if not all((OUT / name).is_file() for name in (*disk_names(), manifest.name)):
+            raise SystemExit('missing disk build outputs; run make first')
         verify_tools(ROOT / 'v4.0/src/TOOLS')
-        if (OUT / 'SHA256SUMS').read_text(encoding='ascii') != sums():
+        if manifest.read_text(encoding='ascii') != sums(OUT):
             raise SystemExit('out/SHA256SUMS does not match the D88 and XZ')
         print('DOS tools, D88 and XZ: SHA-256 OK')
 

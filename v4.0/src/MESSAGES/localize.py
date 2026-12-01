@@ -67,6 +67,7 @@ def render():
 
 def localize_asm(tree):
     """Replace only catalogued quoted DB fields, in the disposable export."""
+    tree = tree.resolve()
     files = {}
     path = None
     for line in (HERE / 'JPN-ASM.tsv').read_text(encoding='utf-8').splitlines():
@@ -74,7 +75,7 @@ def localize_asm(tree):
             continue
         if line.startswith('@'):
             path = (tree / line[1:]).resolve()
-            if not path.is_relative_to(tree.resolve()) or path.suffix != '.ASM':
+            if tree not in path.parents or path.suffix != '.ASM':
                 raise ValueError(f'Invalid ASM path: {line}')
             continue
         if path is None:

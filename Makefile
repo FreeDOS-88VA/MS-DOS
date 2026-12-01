@@ -6,21 +6,35 @@ BUILDER := pc88va/build
 PROJECT := $(PYTHON) -B $(BUILDER)/project.py
 DISK := msdos4-pc88va-2hd.d88
 
-.PHONY: all emu-source emu dist check clean
+.PHONY: all invalidate-disk emu-source emu dist check clean
 all: emu
 	$(RM) -r build/dos
 	$(PYTHON) -B $(BUILDER)/build.py --messages '$(MESSAGES)' --output build/dos
 	$(PROJECT) publish build/dos/$(DISK)
 
+# Invalidate even if preparing/building emu2 fails. A dist-only run keeps the disk.
+ifneq ($(filter all,$(or $(MAKECMDGOALS),all)),)
+emu-source: | invalidate-disk
+endif
+
+invalidate-disk:
+	$(RM) out/SHA256SUMS out/$(DISK) out/$(DISK).xz
+
 emu-source:
 	$(PROJECT) emu
 
 emu: emu-source
+	@command -v '$(firstword $(CC))' >/dev/null || { echo 'emu2 requires a C compiler (CC=$(CC))' >&2; exit 1; }
+	@command -v '$(firstword $(MAKE))' >/dev/null || { echo 'emu2 requires GNU make (MAKE=$(MAKE))' >&2; exit 1; }
 	$(MAKE) -C build/emu2
 
 dist: emu-source
 	$(PROJECT) dist '$(VERSION)'
 
+# A standalone check never builds; combined goals must wait for publication.
+ifneq ($(filter all,$(MAKECMDGOALS)),)
+check: all
+endif
 check:
 	$(PROJECT) check
 

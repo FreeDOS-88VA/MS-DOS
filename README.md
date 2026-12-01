@@ -20,7 +20,10 @@ see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
 # License
 
-All files within this repo are released under the [MIT License]( https://en.wikipedia.org/wiki/MIT_License) as per the [LICENSE file](https://github.com/Microsoft/MS-DOS/blob/main/LICENSE) stored in the root of this repo.
+The MS-DOS sources and PC-88VA port code are [MIT-licensed](LICENSE).
+The builder in `pc88va/build/` and the top-level `Makefile` are GPL-2.0-or-later;
+see [`pc88va/build/COPYING`](pc88va/build/COPYING).
+Emu2 in the source tarball retains its own licence (`vendor/emu2/LICENSE`).
 
 # For historical reference
 
