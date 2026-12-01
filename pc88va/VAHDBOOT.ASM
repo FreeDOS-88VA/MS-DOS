@@ -52,8 +52,9 @@ FAIL:   PUSH    CS
         MOV     DX,8000H
         MOV     AH,2
         INT     83H
-        JMP     SHORT REBOOT
-        DB      2 DUP (90H)     ;Keep READSEC at the released D5 offset.
+HALTED: STI                     ;A real machine reset is required.
+        HLT
+        JMP     HALTED          ;Keep READSEC at the released D5 offset.
 ; AX = logical LBA, ES:BP = 1 KiB aligned DMA buffer. No transfer
 ; can cross a physical 64 KiB boundary, including the last file sector.
 READSEC:MOV     CX,AX
@@ -70,15 +71,8 @@ READSEC:MOV     CX,AX
 
 ; The D5 upgrade writes only block 0. Keep stage-2 call targets and
 ; offsets fixed by replacing the old 40-byte diagnostic in place.
-MSG     DB      'SASI error. Press key',13,10,0
-REBOOT: MOV     AH,0AH
-        INT     82H
-        JC      REBOOT
-        MOV     AH,9
-        INT     82H
-        CLI
-        DB      0EAH            ;Architectural reset vector: restart ROM boot.
-        DW      0,0FFFFH
+MSG     DB      'SASI: Insert system disk and reset.',13,10,0
+        DB      2 DUP (0)
         IF      ($-MSG) NE 40
         .ERR
         ENDIF

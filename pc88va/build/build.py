@@ -307,11 +307,11 @@ def main():
     if len(hdboot) != 1024:
         raise SystemExit('VAHDBOOT must occupy four SASI blocks')
     (va / 'VAHDBOOT.INC').write_bytes(boot_include(hdboot, 'HDBOOTCODE'))
+    (va / 'VAHDSIG.INC').write_bytes(boot_include(hdboot[:12], 'HDSIG'))
     dos.run(va, va / 'MASM.EXE', 'VABOOT;')
     dos.run(va, va / 'LINK.EXE', 'VABOOT,VABOOT.EXE;')
     boot = mz_image(expect(va / 'VABOOT.EXE'))
     (va / 'VABOOT.INC').write_bytes(boot_include(boot))
-    (va / 'VAHDSIG.INC').write_bytes(boot_include(hdboot[:12], 'HDSIG'))
     dos.run(va, va / 'MASM.EXE', 'VATDBOOT;')
     dos.run(va, va / 'LINK.EXE', 'VATDBOOT,VATDBOOT.EXE;')
     tdboot = mz_image(expect(va / 'VATDBOOT.EXE'))
