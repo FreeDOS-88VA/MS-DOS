@@ -52,9 +52,14 @@ FAIL:   PUSH    CS
         MOV     DX,8000H
         MOV     AH,2
         INT     83H
-HALT:   CLI
-        HLT
-        JMP     SHORT HALT
+REBOOT: MOV     AH,0AH
+        INT     82H
+        JC      REBOOT
+        MOV     AH,9
+        INT     82H
+        CLI
+        DB      0EAH            ;Architectural reset vector: restart ROM boot.
+        DW      0,0FFFFH
 ; AX = logical LBA, ES:BP = 1 KiB aligned DMA buffer. No transfer
 ; can cross a physical 64 KiB boundary, including the last file sector.
 READSEC:MOV     CX,AX
@@ -69,7 +74,8 @@ READSEC:MOV     CX,AX
         POP     AX
         RET
 
-MSG     DB      'Cannot boot MS-DOS from SASI target 0',13,10,0
+MSG     DB      'Cannot boot MS-DOS from SASI target 0',13,10
+        DB      'New disk? Press key.',13,10,0
 MENUNAME DB     'BOOTMENUSYS'
         INCLUDE VAMENUSZ.INC     ;Generated from VAMENU.ASM.
 

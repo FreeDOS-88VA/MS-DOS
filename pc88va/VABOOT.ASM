@@ -226,9 +226,7 @@ FAIL:   PUSH    CS
         MOV     DX,8000H
         MOV     AH,02H
         INT     83H
-FAIL1:  CLI
-        HLT
-        JMP     FAIL1
+        JMP     REBOOT
 
 IONAME  DB      'IO      SYS'
 DOSNAME DB      'MSDOS   SYS'
@@ -239,7 +237,15 @@ DOSNAME DB      'MSDOS   SYS'
         ORG     510
         DB      55H,0AAH
 
-FAILMSG DB      13,10,'Non-system disk or disk error',13,10,0
+FAILMSG DB      13,10,'Non-system disk or disk error. New disk? Press key.',13,10,0
+REBOOT: MOV     AH,0AH
+        INT     82H
+        JC      REBOOT
+        MOV     AH,9
+        INT     82H
+        CLI
+        DB      0EAH            ;Architectural reset vector: restart ROM boot.
+        DW      0,0FFFFH
 ROOTLBA DW      0
 ROOTN   DW      0
 DATALBA DW      0
