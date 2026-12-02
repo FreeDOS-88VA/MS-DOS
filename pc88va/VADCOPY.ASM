@@ -995,7 +995,7 @@ MSG1:   LODSB
         RET
 
 HELP    DB      'Usage: DISKCOPY source: target: [/V]',13,10
-        DB      '        DISKCOPY source: /T (read-only diagnostic)',13,10
+        DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10
         DB      '       Use two native 2TD media or two 5.25-inch floppies.',13,10,'$'
 NOMEN   DB      'Not enough conventional memory.',13,10,'$'
 NOIDS   DB      'Cannot select or identify media mode.',13,10,'$'
