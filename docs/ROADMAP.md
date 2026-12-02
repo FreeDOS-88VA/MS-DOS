@@ -495,6 +495,23 @@ The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC` (track `main` for
   prompt). The stray `日` cells the maintainer saw were not reproduced;
   the hand-off now clears the whole text screen.
 
+### D6 — 2TD drives (VA2/VA3)
+- Scope (maintainer, 2026-12-01, required for `msdos4-va.4`): 2TD data
+  drive in the PC-Engine 1.1 layout, `FORMAT` (`/S`, `/V`), `SYS`, boot
+  from the 2TD (BD0 = A:, floppies B:/C:, second 2TD, then SASI),
+  `DISKCOPY` 2TD→2TD (two drives, or one drive with swaps), and read-only
+  3.5-inch 2DD/2HD media in a 2TD drive. 2TD letters come before SASI
+  letters, so SASI letters move on machines with 2TD drives.
+- Every MS-DOS-formatted 2TD carries the MS-DOS IPL: a system disk boots
+  MS-DOS; a non-system disk hands off to the 5.25-inch floppy, then
+  SASI, else asks for a disk and retries. Approved exception
+  (2026-12-02): a hand-off to a SASI disk whose loader then fails ends at
+  "insert system disk and reset".
+- D6 accepted 2026-12-02 (`docs/D6-2td.md`, vaeg main VA2 at 256/640 KiB,
+  VA regressions). Resident IO.SYS without 2TD grows by 32 bytes. Reviews:
+  pi first, then Claude subagents (pi hung or was blocked by the provider
+  filter). NOT RUN: real 2TD hardware, VA3, ROM timeout injection.
+
 ## Follow-ups
 - F1 accepted 2026-11-23 (`docs/F1-small-fixes.md`): FORMAT /S (SASI and
   floppy) and SYS keep the source files' date/time; a 40 MB second SASI
