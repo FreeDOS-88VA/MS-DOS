@@ -75,8 +75,8 @@ def localize_asm(tree):
             continue
         if line.startswith('@'):
             path = (tree / line[1:]).resolve()
-            if tree not in path.parents or path.suffix != '.ASM':
-                raise ValueError(f'Invalid ASM path: {line}')
+            if tree not in path.parents or path.suffix not in {'.ASM', '.INC'}:
+                raise ValueError(f'Invalid assembly path: {line}')
             continue
         if path is None:
             raise ValueError('ASM translation before file header')

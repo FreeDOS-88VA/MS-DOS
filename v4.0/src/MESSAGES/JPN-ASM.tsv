@@ -66,7 +66,7 @@ Format complete. Reboot before accessing the disk.	初期化完了。使用す�
 SASI format failed. Reboot before accessing the disk.	SASI 初期化に失敗しました。使用する前に再起動してください
 @pc88va/VADCOPY.ASM
 Usage: DISKCOPY source: target: [/V]	使い方: DISKCOPY source: target: [/V]
-       DISKCOPY source: /T (read-only diagnostic)	        DISKCOPY source: /T (読み取り専用の診断)
+        DISKCOPY source: /T (read-only diagnostic)	        DISKCOPY source: /T (読み取り専用の診断)
        Use two native 2TD media or two 5.25-inch floppies.	       2TD 同士、または 5.25 インチ FD 同士を指定してください。
 Not enough conventional memory.	コンベンショナルメモリが足りません
 Cannot select or identify media mode.	ディスク形式を識別または設定できません
@@ -92,6 +92,24 @@ Cannot write diagnostic output.	診断結果を書き込めません
 Read error on track\s	読み込みエラー、トラック\s
 00h). Abort or Ignore (A/I)? $	00h)。中止(A) または無視(I)? $
 Ignore	無視
+@pc88va/VATDCOPY.INC
+Checking all tracks before copying...	全トラックを検査しています...
+Copying and verifying 2TD...	2TD をコピーして照合しています...
+Cannot distinguish source and target. Nothing written.	コピー元とコピー先を区別できません。書き込みは行っていません。
+Wrong or changed source disk. Copy aborted.	コピー元ディスクが違います。コピーを中止しました。
+Wrong or changed target disk. Copy aborted.	コピー先ディスクが違います。コピーを中止しました。
+Copy aborted.	コピーを中止しました。
+Cannot open native 2TD. $	2TD を使用できません。 $
+2TD target is write protected. $	コピー先の 2TD は書き込み禁止です。 $
+2TD source is write protected. $	コピー元の 2TD は書き込み禁止です。 $
+/T is not supported on 2TD drives.	2TD ドライブでは /T を使用できません。
+2TD read error. $	2TD 読み込みエラー。 $
+2TD write error. $	2TD 書き込みエラー。 $
+2TD verify error. $	2TD 照合エラー。 $
+Track\s	トラック\s
+0000h, status\s	0000h、状態\s
+00h. Copy aborted.	00h。コピーを中止しました。
+Copy complete (read-back verified).	コピーが完了しました (読み戻し照合済み)。
 @pc88va/VAKEY.ASM
 KEY                 List definitions	KEY                 定義を表示
 KEY SF1 dir b:\r    Set Shift+F1 (example)	KEY SF1 dir b:\r    Shift+F1 を定義 (例)

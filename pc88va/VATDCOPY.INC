@@ -13,14 +13,17 @@ TDCTYPE:PUSH    BX
         XOR     BH,BH
         MOV     [TDIDENT],0
         MOV     AX,440DH
-        MOV     CX,08F3H
+        MOV     CX,08F6H
         MOV     DX,OFFSET TDIDENT
         INT     21H
         POP     DX
         POP     CX
         POP     BX
         JC      TDTRET
-        CMP     [TDIDENT],0D6BDH
+        MOV     AX,[TDIDENT]
+        AND     AX,0FFFEH
+        CMP     AX,0D600H
+        MOV     AL,BYTE PTR [TDIDENT]
         JE      TDTRET
         STC
 TDTRET: RET
@@ -33,10 +36,8 @@ TDCOPY: MOV     AX,OFFSET STACKTOP+15
         CALL    TDSLOT
         MOV     [TDSCRATCH],AX   ;Scan/read-back slot.
         ADD     AX,TDPARAS
-        MOV     DL,[SOURCE]
-        CMP     DL,[TARGET]
-        JNE     TDCBASE
-        MOV     [TDONE],1
+        CMP     [TDONE],0
+        JE      TDCBASE
         CALL    TDSLOT
         MOV     [TDSAVED],AX     ;Original contents for last write (witness).
         ADD     AX,TDPARAS
@@ -53,8 +54,12 @@ TDCMEM: MOV     [TDLIMIT],AX     ;Two drives need only one data slot.
         JE      TDCFLUSH
         MOV     AX,DS:[2]
         MOV     [TDLIMIT],AX
-TDCFLUSH:MOV    AH,0DH           ;Flush DOS before asking for removable media.
+TDCFLUSH:MOV    AX,2523H
+        MOV     DX,OFFSET TDBREAK
         INT     21H
+        MOV     AH,0DH           ;Flush DOS before asking for removable media.
+        INT     21H
+        CALL    TDPOLL
         MOV     [SWAPS],-1
         CALL    TDASKSRC
         MOV     DX,OFFSET TDSCANMSG
@@ -72,12 +77,9 @@ TDSCANSAVE:
 TDSCANREAD:
         MOV     [TDBUFSEG],AX
         CALL    TDREADTRACK
-        CMP     [TDONE],0
-        JE      TDSCANNEXT
         CALL    TDHASH
         MOV     [TDSIGS+BX],DX
         MOV     [TDSIGS+BX+2],DI
-TDSCANNEXT:
         INC     [TDTRK]
         CMP     [TDTRK],TDTRACKS
         JB      TDSCAN
@@ -86,12 +88,11 @@ TDSCANNEXT:
         MOV     DX,OFFSET TDSCANMSG
         CALL    MESSAGE
         ; Read every target track at native density, including all IDs.
-        ; On one drive find a track that distinguishes target from source.
+        ; Require a distinguishing track even on two drives: the user
+        ; may have moved the source into the target at the insert prompt.
         MOV     AX,[TDSCRATCH]
         MOV     [TDBUFSEG],AX
 TDDSCAN:CALL    TDREADTRACK
-        CMP     [TDONE],0
-        JE      TDDSNEXT
         CMP     [TDWITNESS],-1
         JNE     TDDSNEXT
         CALL    TDHASH
@@ -106,8 +107,6 @@ TDWFOUND:MOV    AX,[TDTRK]
 TDDSNEXT:INC    [TDTRK]
         CMP     [TDTRK],TDTRACKS
         JB      TDDSCAN
-        CMP     [TDONE],0
-        JE      TDCOPYGO
         CMP     [TDWITNESS],-1
         JNE     TDCOPYGO
         MOV     DX,OFFSET TDAMBIG
@@ -125,6 +124,8 @@ TDWRNEXT:MOV    AX,[TDCUR]
         CALL    TDNEXTSLOT
         MOV     [TDBUFSEG],AX
         MOV     BX,[TDTRK]
+        CMP     [TDONE],0
+        JE      TDWRTRACK
         CMP     BX,[TDWITNESS]
         JNE     TDWRTRACK
         ; Keep the target witness unchanged through every prompt and
@@ -157,6 +158,7 @@ TDMORE: MOV     [TDFIRST],AX
         CMP     DI,[TDSIGS+BX+2]
         JNE     TDWRONGS
 TDRDBATCH:
+        MOV     [TDROLE],0
         MOV     AL,[SOURCE]
         MOV     [DRIVE],AL
         MOV     AX,[TDFIRST]
@@ -181,6 +183,7 @@ TDRDINC:INC     [TDTRK]
         JB      TDRDNEXT
 TDRDDONE:MOV    AX,[TDTRK]
         MOV     [TDLAST],AX
+        MOV     [TDROLE],4
         MOV     AL,[TARGET]
         MOV     [DRIVE],AL
         CMP     [TDONE],0
@@ -204,9 +207,8 @@ TDCFINISH:
         MOV     AX,[TDSAVED]
         MOV     [TDBUFSEG],AX
         CALL    TDWRITEBACK
-TDCDONE:CALL    TDCLOSE
-        MOV     DX,OFFSET TDCOMPLETED
-        CALL    MESSAGE
+TDCDONE:CALL    TDPOLL
+        CALL    TDCLOSE
         CMP     [TDONE],0
         JE      TDCSUCCESS
         PUSH    DS
@@ -218,12 +220,35 @@ TDCDONE:CALL    TDCLOSE
         CALL    HEX
         MOV     DX,OFFSET SWAPMSG
         CALL    MESSAGE
-        CALL    RETURNMEDIA
-TDCSUCCESS:JMP  SUCCESS
+        CALL    SYSTEMMEDIA
+TDCSUCCESS:
+        CALL    TDPOLL
+        MOV     DX,OFFSET TDCOMPLETED
+        CALL    MESSAGE
+        JMP     SUCCESS
 TDCFAIL:CALL    MESSAGE
         CALL    TDCLOSE
-        CALL    RETURNMEDIA
+        CMP     [TDONE],0
+        JE      TDCEXIT
+        CALL    SYSTEMMEDIA
+TDCEXIT:JMP     BADEND
+
+; DOS retries the interrupted call after IRET. Defer cleanup until DOS
+; returns; poll with the nonblocking, Ctrl-C-aware console status call.
+TDBREAK:MOV     CS:[TDABORT],1
+        IRET
+TDPOLL: PUSH    AX
+        MOV     AH,0BH
+        INT     21H
+        POP     AX
+        CMP     [TDABORT],0
+        JE      TDPORET
+TDCBREAK:MOV    DX,OFFSET TDCANCEL
+        CALL    MESSAGE
+        CALL    TDCLOSE
+        CALL    SYSTEMMEDIA
         JMP     BADEND
+TDPORET:RET
 
 ; No BIOS operation on an unchecked drive. Same-drive Escape takes the
 ; native cleanup path instead of the floppy BIOS work-area restore.
@@ -236,7 +261,8 @@ TDASKDST:MOV    AL,[TARGET]
         MOV     DX,OFFSET TARGETQ
         CALL    TDCPROMPT
         MOV     AL,4
-TDCBEGIN:MOV    [TDTRK],0
+TDCBEGIN:MOV    [TDROLE],AL     ;0 = source, 4 = target (even for aliases).
+        MOV     [TDTRK],0
         MOV     DX,OFFSET TDOPENERR
         CALL    TDCHECKIO
         RET
@@ -247,8 +273,11 @@ TDCPROMPT:
         CALL    MESSAGE
         MOV     DX,OFFSET INSERTEND
         CALL    MESSAGE
-TDCWAIT:MOV     AH,07H
+TDCWAIT:CALL    TDPOLL
+        MOV     AH,07H
         INT     21H
+        CMP     AL,3            ;Unchecked input may deliver Ctrl-C itself.
+        JE      TDCBREAK
         CMP     AL,13
         JE      TDCENTER
         CMP     AL,27
@@ -353,6 +382,7 @@ TDTRACKIO:
         POP     AX
         POP     DX
 TDCHECKIO:
+        CALL    TDPOLL
         CALL    TDCALL
         OR      AL,AL
         JNZ     TDCIOERR
@@ -361,6 +391,9 @@ TDCIOERR:
         PUSH    AX
         CMP     AL,5
         JNE     TDCERRMSG
+        MOV     DX,OFFSET TDSWPERR
+        CMP     [TDROLE],0
+        JE      TDCERRMSG
         MOV     DX,OFFSET TDWPERR
 TDCERRMSG:
         CALL    MESSAGE
@@ -405,7 +438,10 @@ TDCALL: MOV     [TDPACKET],AL
         RET
 
 TDIDENT DW      0
+TDSRCUNIT DB    0
 TDONE   DB      0
+TDABORT DB      0
+TDROLE  DB      0
 TDPACKET DB     0
 TDRETSTAT DB    0
 TDBLBA  DW      0
@@ -430,6 +466,8 @@ TDBADDST DB     'Wrong or changed target disk. Copy aborted.',13,10,'$'
 TDCANCEL DB     'Copy aborted.',13,10,'$'
 TDOPENERR DB    'Cannot open native 2TD. $'
 TDWPERR DB      '2TD target is write protected. $'
+TDSWPERR DB     '2TD source is write protected. $'
+TDNODIAG DB     '/T is not supported on 2TD drives.',13,10,'$'
 TDREADERR DB    '2TD read error. $'
 TDWRITEERR DB   '2TD write error. $'
 TDVERIFYERR DB  '2TD verify error. $'

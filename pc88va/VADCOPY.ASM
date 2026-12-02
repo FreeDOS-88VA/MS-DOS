@@ -38,20 +38,26 @@ ARG2:   CALL    GETDRV
         LODSW
         AND     AH,0DFH
         CMP     AX,'V/'
-        JNE     USAGE
+        JNE     BADARGS
         MOV     BYTE PTR [VERIFY],1
 ARGEND: CALL    SPACE
         CMP     BYTE PTR [SI],13
-        JNE     USAGE
+        JNE     BADARGS
         MOV     AL,[SOURCE]
         CALL    TDCTYPE
         JC      ARGFLPY
+        MOV     [TDSRCUNIT],AL
         CMP     [DIAG],0
-        JNE     NOTFLOPPY
-        MOV     AL,[TARGET]
+        JE      ARGTDTGT
+        MOV     DX,OFFSET TDNODIAG
+        JMP     FAIL
+ARGTDTGT:MOV    AL,[TARGET]
         CALL    TDCTYPE
         JC      NOTFLOPPY
-        JMP     TDCOPY
+        CMP     AL,[TDSRCUNIT]
+        JNE     ARGTDGO
+        MOV     [TDONE],1
+ARGTDGO:JMP     TDCOPY
 ARGFLPY:CALL    RESOLVE
         JC      NOTFLOPPY
         ; Place the 1 KiB format/verify slot on a physical 1 KiB boundary.
@@ -221,6 +227,7 @@ RETURNMEDIA:
         MOV     AL,[SOURCE]
         CMP     AL,[TARGET]
         JNE     RETURNOK
+SYSTEMMEDIA:
         MOV     DX,OFFSET SYSTEMQ
         CALL    MESSAGE
 RETURNKEY:
@@ -989,7 +996,7 @@ MSG1:   LODSB
         RET
 
 HELP    DB      'Usage: DISKCOPY source: target: [/V]',13,10
-        DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10
+        DB      '        DISKCOPY source: /T (read-only diagnostic)',13,10
         DB      '       Use two native 2TD media or two 5.25-inch floppies.',13,10,'$'
 NOMEN   DB      'Not enough conventional memory.',13,10,'$'
 NOIDS   DB      'Cannot select or identify media mode.',13,10,'$'

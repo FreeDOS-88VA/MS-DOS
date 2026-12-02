@@ -349,8 +349,14 @@ TDIDENT:CALL    TDFIND
         CMP     AH,67H
         JE      TDACCESS
         CMP     AH,0F3H         ;Private identity, no media needed.
-        JNE     TDNOTID
+        JNE     TDUNITID
         MOV     WORD PTR ES:[DI],0D6BDH
+        JMP     TDOK
+TDUNITID:CMP    AH,0F6H         ;Private identity with physical BD unit.
+        JNE     TDNOTID
+        MOV     AL,BH
+        MOV     AH,0D6H
+        MOV     ES:[DI],AX
         JMP     TDOK
 TDNOTID:CMP     AH,0F4H
         JNE     TDBADCMD
