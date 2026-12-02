@@ -220,18 +220,36 @@ TDCDONE:CALL    TDPOLL
         CALL    HEX
         MOV     DX,OFFSET SWAPMSG
         CALL    MESSAGE
-        CALL    SYSTEMMEDIA
+        CALL    TDSYSTEM
+        CMP     [TDABORT],0
+        JE      TDCPASS
+        MOV     DX,OFFSET TDCANCEL
+        CALL    MESSAGE
+        JMP     BADEND
 TDCSUCCESS:
         CALL    TDPOLL
-        MOV     DX,OFFSET TDCOMPLETED
+TDCPASS:MOV     DX,OFFSET TDCOMPLETED
         CALL    MESSAGE
         JMP     SUCCESS
 TDCFAIL:CALL    MESSAGE
         CALL    TDCLOSE
         CMP     [TDONE],0
         JE      TDCEXIT
-        CALL    SYSTEMMEDIA
+        CALL    TDSYSTEM
 TDCEXIT:JMP     BADEND
+
+; Even an unchecked Ctrl-C at the final media prompt cancels success.
+; Still wait for Enter so COMMAND.COM can reload from the DOS disk.
+TDSYSTEM:MOV    DX,OFFSET SYSTEMQ
+        CALL    MESSAGE
+TDSYSKEY:MOV    AH,07H
+        INT     21H
+        CMP     AL,3
+        JNE     TDSYSENTER
+        MOV     [TDABORT],1
+TDSYSENTER:CMP  AL,13
+        JNE     TDSYSKEY
+        RET
 
 ; DOS retries the interrupted call after IRET. Defer cleanup until DOS
 ; returns; poll with the nonblocking, Ctrl-C-aware console status call.
@@ -246,7 +264,7 @@ TDPOLL: PUSH    AX
 TDCBREAK:MOV    DX,OFFSET TDCANCEL
         CALL    MESSAGE
         CALL    TDCLOSE
-        CALL    SYSTEMMEDIA
+        CALL    TDSYSTEM
         JMP     BADEND
 TDPORET:RET
 

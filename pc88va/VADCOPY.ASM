@@ -227,7 +227,6 @@ RETURNMEDIA:
         MOV     AL,[SOURCE]
         CMP     AL,[TARGET]
         JNE     RETURNOK
-SYSTEMMEDIA:
         MOV     DX,OFFSET SYSTEMQ
         CALL    MESSAGE
 RETURNKEY:
