@@ -107,15 +107,16 @@ TDDSNEXT:INC    [TDTRK]
         CMP     [TDTRK],TDTRACKS
         JB      TDDSCAN
         CMP     [TDONE],0
-        JE      TDWRBATCH
+        JE      TDCOPYGO
         CMP     [TDWITNESS],-1
-        JNE     TDWRBATCH
+        JNE     TDCOPYGO
         MOV     DX,OFFSET TDAMBIG
         JMP     TDCFAIL
 
-TDWRBATCH:
+TDCOPYGO:
         MOV     DX,OFFSET TDCOPYMSG
         CALL    MESSAGE
+TDWRBATCH:
         MOV     AX,[TDFIRST]
         MOV     [TDTRK],AX
         MOV     AX,[TDBASE]
@@ -358,6 +359,10 @@ TDCHECKIO:
         RET
 TDCIOERR:
         PUSH    AX
+        CMP     AL,5
+        JNE     TDCERRMSG
+        MOV     DX,OFFSET TDWPERR
+TDCERRMSG:
         CALL    MESSAGE
         PUSH    DS
         POP     ES
@@ -423,7 +428,8 @@ TDAMBIG DB      'Cannot distinguish source and target. Nothing written.',13,10,'
 TDBADSRC DB     'Wrong or changed source disk. Copy aborted.',13,10,'$'
 TDBADDST DB     'Wrong or changed target disk. Copy aborted.',13,10,'$'
 TDCANCEL DB     'Copy aborted.',13,10,'$'
-TDOPENERR DB    'Cannot open native 2TD (check media and target write protection). $'
+TDOPENERR DB    'Cannot open native 2TD. $'
+TDWPERR DB      '2TD target is write protected. $'
 TDREADERR DB    '2TD read error. $'
 TDWRITEERR DB   '2TD write error. $'
 TDVERIFYERR DB  '2TD verify error. $'
