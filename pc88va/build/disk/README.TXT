@@ -5,7 +5,8 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT を参照。
 
 主な機能
   日本語表示と ROM JFP を使った日本語入力
-  2HD フロッピー、SASI ハードディスク用ドライバー
+  2HD フロッピー、2TD (VA2/VA3)、SASI ハードディスク用ドライバー
+  2TD からの起動 (2TD があると SASI のドライブ名は 2TD の後になります)
   FORMAT / SYS、PC-Engine にも対応した HDD 起動メニュー
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
 
