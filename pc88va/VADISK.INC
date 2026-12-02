@@ -92,13 +92,16 @@ GETDR1: LODSB
 GETDR9: STC
         RET
 
-; Select the 2HD disk mode for [DRV].
+        INCLUDE VAFLID.INC
+FDUNIT  DB      0
+
+; Select the 2HD disk mode for [FDUNIT].
 SETMODE:
         PUSH    DS
         PUSH    ES
         MOV     AH,0AH
         MOV     AL,FDMODE
-        MOV     CH,[DRV]
+        MOV     CH,[FDUNIT]
         INT     80H
         POP     ES
         POP     DS
@@ -127,7 +130,7 @@ XFER1:  PUSH    AX
         SHR     BH,1            ;Cylinder.
         MOV     BL,AL
         AND     BL,1            ;Head.
-        MOV     CH,[DRV]
+        MOV     CH,[FDUNIT]
         MOV     DL,SECLEN
         MOV     AH,[XOP]
         MOV     AL,1
@@ -154,12 +157,12 @@ XFER3:  POP     BP
 XOP     DB      0
 XSTAT   DB      0
 
-; Format track AL (cylinder * 2 + head) of [DRV], filling with E5h.
+; Format track AL (cylinder * 2 + head) of [FDUNIT], filling with E5h.
 ; CF=1 and AH = ROM status on error.
 FMTTRK: PUSH    CX
         PUSH    DX
         MOV     CL,AL
-        MOV     CH,[DRV]
+        MOV     CH,[FDUNIT]
         MOV     DL,SECLEN
         MOV     AX,03E5H
         PUSH    DS

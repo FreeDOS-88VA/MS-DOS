@@ -226,9 +226,7 @@ FAIL:   PUSH    CS
         MOV     DX,8000H
         MOV     AH,02H
         INT     83H
-FAIL1:  CLI
-        HLT
-        JMP     FAIL1
+        JMP     RETRYKEY
 
 IONAME  DB      'IO      SYS'
 DOSNAME DB      'MSDOS   SYS'
@@ -239,7 +237,79 @@ DOSNAME DB      'MSDOS   SYS'
         ORG     510
         DB      55H,0AAH
 
-FAILMSG DB      13,10,'Non-system disk or disk error',13,10,0
+FAILMSG DB      13,10,'Non-system disk or disk error. New disk? Press key.',13,10,0
+
+; Retry with the same BIOS reads as the native 2TD chain loader. Read
+; into the now-unused root buffer so a failed read leaves this IPL live.
+; Discard the failed load's stack frames before waiting or doing disk I/O.
+RETRYKEY:
+        MOV     SP,1000H
+        MOV     AH,0AH
+        INT     82H
+        JC      RETRYKEY
+        MOV     AH,9
+        INT     82H
+        MOV     AX,0A00H+FDMODE
+        XOR     CX,CX
+        INT     80H
+        JC      TRYHD
+        PUSH    CS
+        POP     ES
+        MOV     BP,ROOTBUF
+        MOV     AX,8101H
+        XOR     BX,BX
+        XOR     CX,CX
+        MOV     DX,0103H
+        INT     80H
+        JC      TRYHD
+        PUSH    CS
+        POP     ES
+        CMP     WORD PTR ES:[ROOTBUF+510],0AA55H
+        JNE     TRYHD
+        CMP     WORD PTR ES:[ROOTBUF+1022],0AA55H
+        MOV     DX,512          ;Words in a floppy boot sector.
+        JE      CHAIN
+TRYHD:  PUSH    CS
+        POP     ES
+        MOV     BP,ROOTBUF
+        MOV     AX,8102H
+        MOV     BX,8000H
+        XOR     CX,CX
+        XOR     DX,DX
+        INT     81H
+        JC      TRYAGAIN
+        PUSH    CS
+        POP     DS
+        PUSH    CS
+        POP     ES
+        MOV     SI,OFFSET HDSIG
+        MOV     DI,ROOTBUF
+        MOV     CX,6
+        CLD
+        REPE    CMPSW
+        JNE     TRYAGAIN
+        MOV     DX,256          ;Words in the ROM-loaded SASI IPL prefix.
+CHAIN:  PUSH    CS
+        POP     DS
+        PUSH    CS
+        POP     ES
+        CLD
+        MOV     SI,OFFSET TRAMP
+        MOV     DI,0800H        ;Outside the IPL, stack and DMA buffer.
+        MOV     CX,TRAMPEND-TRAMP
+        REP     MOVSB
+        MOV     SI,ROOTBUF
+        XOR     DI,DI
+        MOV     CX,DX
+        MOV     AX,0800H
+        JMP     AX
+TRAMP:  REP     MOVSW
+        DB      0EAH            ;Enter the new IPL at the usual load address.
+        DW      0,BOOTSEG
+TRAMPEND:
+TRYAGAIN:
+        JMP     FAIL
+        INCLUDE VAHDSIG.INC
 ROOTLBA DW      0
 ROOTN   DW      0
 DATALBA DW      0

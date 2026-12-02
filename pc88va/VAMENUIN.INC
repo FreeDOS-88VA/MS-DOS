@@ -129,6 +129,8 @@ D5TV0:  CMP     BX,0D7F5H      ;Original D5 and fix 1 share the stage ABI.
         JE      D5TOLDMENU
         CMP     BX,2492H       ;Released D5 with startup pairs.
         JE      D5TOLDMENU
+        CMP     BX,20A7H       ;Pre-D6 make build on release/msdos-va.
+        JE      D5TOLDMENU
         CMP     BX,5434H
         JNE     D5TRET
 D5TOLDMENU:CMP  DX,2F41H

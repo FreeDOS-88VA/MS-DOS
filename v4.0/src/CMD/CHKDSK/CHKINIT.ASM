@@ -1071,8 +1071,13 @@ $$IF69:
 	      JB $$LL71
 	IFDEF	PC88VA
 	      cmp     bytes_per_sector,1024
-	      JNE     CheckStandardRoot
+	      JNE     CheckSmallSectorRoot
 	      cmp     ax,3072		;NEC SASI type 3 has a 3072-entry root.
+	      JMP     SHORT CheckRootLimit
+CheckSmallSectorRoot:
+	      cmp     bytes_per_sector,512
+	      JNE     CheckStandardRoot
+	      cmp     ax,976		;PC-Engine native 2TD root directory.
 	      JMP     SHORT CheckRootLimit
 CheckStandardRoot:
 	ENDIF
@@ -1083,6 +1088,7 @@ CheckRootLimit:
 ;	      $IF     A 		;this is not!				;an053;bgb;an032;bgb
 	      JNA $$IF71
 $$LL71:
+		add	sp,6			      ; Discard saved BPB/FAT before baddrv returns.
 		jmp	baddrv							;an053;bgb
 ;	      $ENDIF								;an053;bgb
 $$IF71:

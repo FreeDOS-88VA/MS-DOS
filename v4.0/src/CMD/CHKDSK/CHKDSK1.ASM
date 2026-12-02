@@ -302,10 +302,13 @@ RDOK:	;**Check_for_FAT_ID**********************************************
 ;;;;LODSB			    ;Check FAT ID byte
     mov     al,byte ptr es:[si]     ;get first byte of fat table
 IFDEF PC88VA
+    CMP     AL,0E9H            ;PC-Engine native 2TD FAT12 signature.
+    JE      CheckNECMedia
     CMP     AL,0D0H            ;NEC fixed SASI FAT12 media signatures.
     JB      CheckRegularMedia
     CMP     AL,0D3H
     JA      CheckRegularMedia
+CheckNECMedia:
     CMP     WORD PTR ES:[SI+1],0FFFFH
     JE      $$IF17
 CheckRegularMedia:

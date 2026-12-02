@@ -85,7 +85,7 @@ TIMDEV: DW      DSKDEV,BIOSSEG
         DW      TIM_INT
         DB      'CLOCK$  '
 
-DSKDEV: DW      -1,-1           ;HWINIT may append HDDDEV.
+DSKDEV: DW      -1,-1           ;HWINIT may append TDDEV and/or HDDDEV.
         DW      2040H           ;Block device, media byte from the BPB,
                                 ;generic IOCTL (DOS 3.2 driver).
         DW      STRATEGY
@@ -287,7 +287,13 @@ HIDISK: CMP     SI,OFFSET HDTABLE
         PUSH    CS
         POP     DS
         JMP     HDHIGH
-HIFLOP: CMP     SI,OFFSET DSKTBL
+HIFLOP: CMP     SI,OFFSET TDTABLE
+        JNE     HINOTTD
+        XCHG    AX,DI
+        PUSH    CS
+        POP     DS
+        JMP     TDHIGH
+HINOTTD:CMP     SI,OFFSET DSKTBL
         JNE     CMDERR
         XCHG    AX,DI           ;AL = unit, DI = command.
         PUSH    CS
@@ -2517,6 +2523,8 @@ DSK_GIO:
         POP     DS
         CMP     AH,0F0H         ;VA FORMAT: boot-time SASI mount bitmap.
         JE      GIO_SASI
+        CMP     AH,0F5H         ;Physical 5.25-inch unit, not DOS letter.
+        JE      GIO_FDID
         CMP     AH,60H
         JE      GIO_GDP
         CMP     AH,61H
@@ -2534,6 +2542,11 @@ DSK_GIO:
         JE      GIO_OK
 GIO_BAD:
         JMP     CMDERR
+GIO_FDID:
+        MOV     AH,0D6H
+        OR      AL,80H
+        MOV     ES:[DI],AX
+        JMP     GIO_OK
 GIO_SASI:
         MOV     AX,WORD PTR [SASIMAP]    ;Low: mounted targets. High: interface tag.
         MOV     ES:[DI],AX
@@ -2606,20 +2619,28 @@ SASIMAP DB      0,0D3H         ;Available even when HDDDEV is overlaid.
 CALLFL  DW      0245H           ;Floppy and SASI ROM call flags; always resident.
 RESEND  LABEL   BYTE            ;End of resident BIOS without SASI.
 
-        INCLUDE VAHDD.INC       ;Kept only if at least one target mounts.
+        INCLUDE VAHDD.INC       ;Kept only if SASI mounts or 2TD is present.
+        INCLUDE VATD.INC        ;Last optional resident device, first in chain.
 
         SUBTTL  Initialization (overlaid by MSDOS.SYS).
         PAGE
 
         INCLUDE VAHDINIT.INC
+        INCLUDE VATDINIT.INC
 
 ; Entered from VABOOT with DX = MSDOS.SYS segment.  Keep the boot stack:
 ; SYSINIT moves MSDOS.SYS over this initialization code while it still
 ; uses the stack it inherits, so that stack must lie outside IO.SYS.
 HWINIT: CLD
         CMP     AX,5648H        ;VAHDBOOT marker; BL is the SASI target.
-        JNE     HWFLPY
+        JNE     HWTD
         MOV     CS:[HDBOOTTARGET],BL
+        JMP     SHORT HWFLPY
+HWTD:   CMP     AX,5654H        ;VATDBOOT marker; only BD0 is bootable.
+        JNE     HWFLPY
+        OR      BL,BL
+        JNZ     HWFLPY
+        MOV     CS:[TDBOOT],1
 HWFLPY: XOR     AX,AX
         MOV     ES,AX
         MOV     AX,ES:[33H*4]
@@ -2637,7 +2658,15 @@ HWFLPY: XOR     AX,AX
         PUSH    CS
         POP     DS
         MOV     [HDMEM],AX
-        CALL    HDDISCOVER      ;Before SYSINIT overlays the discarded tail.
+        CALL    TDDISCOVER      ;Count before assigning the SASI boot letter.
+        CMP     [TDBOOT],0
+        JE      HWDISC
+        CMP     [TDUNITS],0
+        JNE     HWDISC
+        MOV     SI,OFFSET TDBOOTMSG
+        JMP     HWBOOTMSG
+HWDISC: CALL    HDDISCOVER
+        CALL    TDLINK          ;Splice before SASI; preserves DI.
         MOV     AL,[HDBOOTDRV]
         OR      AL,AL
         JZ      HDBOOTFAIL
@@ -2649,7 +2678,10 @@ HWFLPY: XOR     AX,AX
         CMP     [HDUNITS],0
         JE      HWEND
         MOV     AX,DI           ;End of the accepted BPB records.
-HWEND:  ADD     AX,15
+HWEND:  CMP     [TDUNITS],0
+        JE      HWSIZE
+        MOV     AX,OFFSET TDEND
+HWSIZE: ADD     AX,15
         PUSH    CX
         MOV     CL,4
         SHR     AX,CL
@@ -2672,13 +2704,14 @@ HWEND:  ADD     AX,15
 
 HDBOOTFAIL:
         MOV     SI,OFFSET HDBOOTMSG
-        MOV     DX,8000H
+HWBOOTMSG:MOV   DX,8000H
         MOV     AH,2
         INT     83H
 HDSTOP: CLI
         HLT
         JMP     HDSTOP
 HDBOOTMSG DB    13,10,'SASI boot volume did not mount',13,10,0
+TDBOOTMSG DB    13,10,'2TD boot drive not found',13,10,0
 
 ; J0.1 text-BIOS split. Define the ROM strings for display only; the
 ; DOS input queue and expansion continue to use CONKEYS/CONEDIT.

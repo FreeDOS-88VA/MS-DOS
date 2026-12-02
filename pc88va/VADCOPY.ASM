@@ -25,11 +25,12 @@ ARG1OK: MOV     [SOURCE],AL
         LODSW
         AND     AH,0DFH
         CMP     AX,'T/'
-        JNE     USAGE
+        JNE     BADARGS
         MOV     BYTE PTR [DIAG],1
         JMP     SHORT ARGEND
+BADARGS:JMP     USAGE
 ARG2:   CALL    GETDRV
-        JC      USAGE
+        JC      BADARGS
         MOV     [TARGET],AL
         CALL    SPACE
         CMP     BYTE PTR [SI],13
@@ -37,11 +38,28 @@ ARG2:   CALL    GETDRV
         LODSW
         AND     AH,0DFH
         CMP     AX,'V/'
-        JNE     USAGE
+        JNE     BADARGS
         MOV     BYTE PTR [VERIFY],1
 ARGEND: CALL    SPACE
         CMP     BYTE PTR [SI],13
-        JNE     USAGE
+        JNE     BADARGS
+        MOV     AL,[SOURCE]
+        CALL    TDCTYPE
+        JC      ARGFLPY
+        MOV     [TDSRCUNIT],AL
+        CMP     [DIAG],0
+        JE      ARGTDTGT
+        MOV     DX,OFFSET TDNODIAG
+        JMP     FAIL
+ARGTDTGT:MOV    AL,[TARGET]
+        CALL    TDCTYPE
+        JC      NOTFLOPPY
+        CMP     AL,[TDSRCUNIT]
+        JNE     ARGTDGO
+        MOV     [TDONE],1
+ARGTDGO:JMP     TDCOPY
+ARGFLPY:CALL    RESOLVE
+        JC      NOTFLOPPY
         ; Place the 1 KiB format/verify slot on a physical 1 KiB boundary.
         ; The remaining allocation holds either fixed slots or packed tracks.
         MOV     AX,OFFSET STACKTOP+15
@@ -67,6 +85,8 @@ CHECKMEM:
         JBE     INIT
         MOV     DX,OFFSET NOMEN
         JMP     FAIL
+NOTFLOPPY:MOV   DX,OFFSET FLOPPYONLY
+        JMP     SHORT FAIL
 USAGE:  MOV     DX,OFFSET HELP
 FAIL:   CALL    MESSAGE
         MOV     AX,4C01H
@@ -339,11 +359,30 @@ IDSWORDS:
         SHL     CX,1
         RET
 
+RESOLVE:MOV     AL,[SOURCE]
+        CALL    FLOPID
+        JC      RESDONE
+        MOV     AH,[SOURCE]
+        SUB     AH,AL
+        MOV     [LETTERBASE],AH
+        MOV     [SOURCE],AL
+        MOV     [DRIVE],AL
+        CMP     [DIAG],0
+        JNE     RESOK
+        MOV     AL,[TARGET]
+        CALL    FLOPID
+        JC      RESDONE
+        MOV     [TARGET],AL
+RESOK:  CLC
+RESDONE:RET
+        INCLUDE VAFLID.INC
+LETTERBASE DB   0
+
 GETDRV: CALL    SPACE
         LODSB
         AND     AL,0DFH
         SUB     AL,'A'
-        CMP     AL,1
+        CMP     AL,25
         JA      BADDRV
         CMP     BYTE PTR [SI],':'
         JNE     BADDRV
@@ -746,6 +785,7 @@ INSERTTARGET:
 INSERT: MOV     [DRIVE],AL
         CALL    MESSAGE
         MOV     AL,[DRIVE]
+        ADD     AL,[LETTERBASE]
         ADD     AL,'A'
         MOV     [LETTER],AL
         MOV     DX,OFFSET INSERTEND
@@ -955,9 +995,11 @@ MSG1:   LODSB
         RET
 
 HELP    DB      'Usage: DISKCOPY source: target: [/V]',13,10
-        DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10,'$'
+        DB      '       DISKCOPY source: /T (read-only diagnostic)',13,10
+        DB      '       Use two native 2TD media or two 5.25-inch floppies.',13,10,'$'
 NOMEN   DB      'Not enough conventional memory.',13,10,'$'
 NOIDS   DB      'Cannot select or identify media mode.',13,10,'$'
+FLOPPYONLY DB   'Use matching drive types: native 2TD or 5.25-inch floppy.',13,10,'$'
 SOURCEQ DB      'Insert SOURCE diskette in drive $'
 TARGETQ DB      'Target data will be destroyed.',13,10
         DB      'Insert TARGET diskette in drive $'
@@ -1023,6 +1065,7 @@ IDS     DB      4*NIDMAX DUP (?)
 ERRORS  DB      NIDMAX DUP (?)
 SUMS    DW      NIDMAX DUP (?)
 LINE    DB      10+17*NIDMAX DUP (?)
+        INCLUDE VATDCOPY.INC
         DB      512 DUP (?)
 STACKTOP LABEL  BYTE
 CODE    ENDS

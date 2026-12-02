@@ -113,7 +113,8 @@ HDPROBEC:
         CMP     AH,0            ;NEC layout has no physical prefix.
         JNE     HDNOTBOOT
         MOV     AL,[HDUNITS]
-        ADD     AL,3            ;A: and B: precede the fixed units.
+        ADD     AL,[TDUNITS]
+        ADD     AL,3            ;A:/B:, then 2TD, then fixed units.
         MOV     [HDBOOTDRV],AL
 HDNOTBOOT:
         MOV     AL,1

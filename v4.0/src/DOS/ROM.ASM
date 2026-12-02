@@ -801,15 +801,16 @@ endif
 
 
         POP     BX              ; (BX) = last cluster of file
+        POP     AX              ; No. of clusters requested
+        SUB     AX,CX           ; AX = number actually allocated
+        JZ      ADSFULL         ; No chain to undo. In particular, do not
+                                ; follow the media ID if BX = 0 (new file).
+        PUSH    AX
         MOV     DX,0FFFFH
         invoke  RELBLKS         ; give back any clusters just alloced
-        POP     AX              ; No. of clusters requested
-                                ; Don't "retc". We are setting Carry anyway,
-                                ;   Alloc failed, so proceed with return CX
-                                ;   setup.
-        SUB     AX,CX           ; AX=No. of clusters allocated
-        invoke  RESTFATBYT      ; Don't "retc". We are setting Carry anyway,
-                                ;   Alloc failed.
+        POP     AX
+        invoke  RESTFATBYT      ; Allocation failed regardless of carry.
+ADSFULL:
 ;       fmt     <>,<>,<"$p: disk full in allocate\n">
         MOV     [DISK_FULL],1   ;MS. indicating disk full
         STC

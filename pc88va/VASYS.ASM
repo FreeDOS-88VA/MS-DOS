@@ -1,7 +1,7 @@
         TITLE   SYS for MS-DOS on the PC-88VA
 ; SPDX-License-Identifier: MIT
-; Transfer the system from the current drive to a 2HD floppy or a
-; mounted NEC-layout SASI volume. Both IPLs follow the FAT.
+; Transfer the system from the current drive to a 2HD floppy, native
+; 2TD, or mounted NEC-layout SASI volume. The IPLs follow the FAT.
 
 CODE    SEGMENT BYTE PUBLIC 'CODE'
         ASSUME  CS:CODE,DS:CODE,ES:CODE,SS:CODE
@@ -17,6 +17,7 @@ S_USAGE DB      'Usage: SYS d: [/L | /P | /C | /D n] (switches for SASI only)',1
 S_SAME  DB      'Cannot SYS to the current drive',13,10,'$'
 S_BAD   DB      'Target disk is not a PC-88VA 2HD MS-DOS disk',13,10,'$'
 S_IOERR DB      'Disk error on the target drive',13,10,'$'
+TDID    DW      0
 S_NEC   DB      'Target is not a mounted NEC-layout SASI volume',13,10,'$'
 S_BOOT  DB      'Cannot SYS to the boot drive',13,10,'$'
 S_JRDONE DB     'Boot-menu switch recovered; DOS files unchanged.',13,10,'$'
@@ -68,21 +69,24 @@ SYSMAIN:MOV     AX,OFFSET ENDPROG+15
         MOV     [NEXTSEG],AX
         MOV     AH,19H
         INT     21H
+        ADD     AL,'A'
+        MOV     [SOURCE],AL
+        MOV     AL,[DRV]
+        CALL    FLOPID
+        JNC     SYSFD
+        JMP     HDSYS           ;SASI may need journal recovery first.
+SYSFD:  MOV     [FDUNIT],AL
         CMP     [D5OP],0
-        JNE     LOADIT
-        CMP     [DRV],1
-        JA      LOADIT          ;SASI may need journal recovery first.
-        CMP     AL,[DRV]
-        JNE     LOADIT
+        JE      SYSFDOP
+        JMP     USAGE
+SYSFDOP:MOV     AL,[DRV]
+        ADD     AL,'A'
+        CMP     AL,[SOURCE]
+        JNE     FLOPPY
         MOV     DX,OFFSET S_SAME
         JMP     ERROR
-LOADIT: ADD     AL,'A'
-        MOV     [SOURCE],AL
-        CMP     [DRV],1
-        JA      HDSYS
-        CMP     [D5OP],0
-        JNE     USAGE
-FLOPPY: MOV     CX,NSYS         ;Include COMMAND.COM for standalone boot.
+FLOPPY: MOV     AL,[SOURCE]
+        MOV     CX,NSYS         ;Include COMMAND.COM for standalone boot.
         CALL    LOADSYS
         JC      ERROR
         CALL    SETMODE
@@ -128,7 +132,19 @@ ERROR:  PUSH    CS
 USAGE:  MOV     DX,OFFSET S_USAGE
         JMP     ERROR
 
-HDSYS:  MOV     BL,[DRV]
+HDSYS:  MOV     [TDID],0
+        MOV     BL,[DRV]
+        INC     BL
+        XOR     BH,BH
+        MOV     AX,440DH
+        MOV     CX,08F3H
+        MOV     DX,OFFSET TDID
+        INT     21H
+        JC      SYSNOTTD
+        CMP     [TDID],0D6BDH
+        JNE     SYSNOTTD
+        JMP     TDSYS
+SYSNOTTD:MOV    BL,[DRV]
         INC     BL
         MOV     CL,0F2H
         CALL    HIOCTL
@@ -254,6 +270,8 @@ SYSSWAP EQU     1
         INCLUDE VAMENUIN.INC
         INCLUDE VASYSSW.INC
         INCLUDE VASYSCK.INC
+        INCLUDE VATDINST.INC
+        INCLUDE VATDSYS.INC
         DW      256 DUP (0)
 STKTOP  LABEL   WORD
 ENDPROG LABEL   BYTE

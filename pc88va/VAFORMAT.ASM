@@ -2,10 +2,10 @@
 
 ; SPDX-License-Identifier: MIT
 ;
-; FORMAT A:|B: [/S] [/V:label]
+; FORMAT d: [/S] [/V:label] (5.25-inch floppy)
 ; FORMAT d:|/H0|/H1 [/S] [/V:label]  (SASI, NEC VA FAT12)
 ;
-; Formats a 2HD diskette in drive A: or B: with 1024-byte sectors, 8
+; Formats a 2HD diskette with 1024-byte sectors, 8
 ; sectors per track, 80 cylinders and 2 heads (1,280 sectors), writes the
 ; PC-88VA boot sector, two empty FATs and an empty root directory.  /S also
 ; copies IO.SYS, MSDOS.SYS and COMMAND.COM from the current drive; /V sets
@@ -26,8 +26,8 @@ LBLNAME DB      11 DUP (' ')
 HASLBL  DB      0
 WORKSEG DW      0               ;8 KB sector buffer.
 
-S_USAGE DB      'Usage: FORMAT A:|B: [/S] [/V:label]',13,10
-        DB      '       FORMAT d:|/H0|/H1 [/S] [/V:label] (SASI)',13,10,'$'
+S_USAGE DB      'Usage: FORMAT d: [/S] [/V:label] (5.25-inch floppy)',13,10
+        DB      '       FORMAT d:|/H0|/H1 [/S] [/V:label] (2TD or SASI)',13,10,'$'
 S_INS1  DB      'Insert new diskette for drive $'
 S_INS2  DB      ':',13,10,'and press ENTER when ready...$'
 S_FMT   DB      'Formatting...$'
@@ -38,13 +38,14 @@ S_FAIL  DB      13,10,'Format failure',13,10,'$'
 S_TOT   DB      ' bytes total disk space',13,10,'$'
 S_SYS   DB      ' bytes used by system',13,10,'$'
 S_AVL   DB      ' bytes available on disk',13,10,'$'
+TDID    DW      0
 S_CUR   DB      'Cannot format the current drive with /S',13,10,'$'
 
 ; The system files are loaded after the program and may pass the top of
 ; the .COM segment, so run on a stack inside the program.
 MAIN:   MOV     SP,OFFSET STKTOP
         CLD
-        MOV     SI,81H          ;DISKCOPY's GETDRV only accepts A:/B:.
+        MOV     SI,81H          ;Parse the drive letter or raw SASI switch.
 FMTSKIP:LODSB
         CMP     AL,' '
         JE      FMTSKIP
@@ -123,10 +124,14 @@ OPTEND: MOV     AX,OFFSET ENDPROG+15
         MOV     [WORKSEG],AX
         ADD     AX,200H
         MOV     [NEXTSEG],AX
-        CMP     [DRV],1
-        JBE     @F
-        JMP     SASIFORM
-@@:     CMP     [OPTSYS],0
+        MOV     AL,[DRV]
+        CMP     AL,0FFH
+        JE      FMTNONFD
+        CALL    FLOPID
+        JNC     FMTFD
+FMTNONFD:JMP    SASIFORM
+FMTFD:  MOV     [FDUNIT],AL
+        CMP     [OPTSYS],0
         JE      ASK
         MOV     AH,19H          ;Current drive is the source.
         INT     21H
@@ -388,7 +393,22 @@ S_HROOT DB      'Writing root directory...',13,10,'$'
 S_HDONE DB      'Format complete. Reboot before accessing the disk.',13,10,'$'
 S_HFAIL DB      'SASI format failed. Reboot before accessing the disk.',13,10,'$'
 
-SASIFORM:MOV     AX,[WORKSEG]    ;Align physical DMA buffer to 1024 bytes.
+SASIFORM:
+        CMP     [DRV],0FFH      ;Check letters only, not /H:n target numbers.
+        JE      SFNOTTD
+        MOV     [TDID],0
+        MOV     BL,[DRV]
+        INC     BL
+        XOR     BH,BH
+        MOV     AX,440DH
+        MOV     CX,08F3H
+        MOV     DX,OFFSET TDID
+        INT     21H
+        JC      SFNOTTD
+        CMP     [TDID],0D6BDH
+        JNE     SFNOTTD
+        JMP     TDFORM
+SFNOTTD:MOV     AX,[WORKSEG]    ;Align physical DMA buffer to 1024 bytes.
         ADD     AX,63
         AND     AX,0FFC0H
         MOV     [WORKSEG],AX
@@ -420,8 +440,12 @@ HSELECT:CMP     [DRV],0FFH
 HRAW:   MOV     BL,1            ;VA floppy driver knows the boot-time map.
         MOV     CL,0F0H
         CALL    HIOCTL
+        JNC     HRAWMAP
+        MOV     BL,2            ;First floppy is B: after a 2TD boot.
+        MOV     CL,0F0H
+        CALL    HIOCTL
         JC      HBAD
-        CMP     BYTE PTR [FIO+1],0D3H
+HRAWMAP:CMP     BYTE PTR [FIO+1],0D3H
         JNE     HBAD
         MOV     AL,1
         MOV     CL,[FTARGET]
@@ -628,6 +652,8 @@ HIDA:   RET
 HIDFAIL:STC
         RET
         INCLUDE VAHDFMT.INC
+        INCLUDE VATDINST.INC
+        INCLUDE VATDFMT.INC
 
         DW      256 DUP (0)
 STKTOP  LABEL   WORD
