@@ -595,8 +595,13 @@ DoIOCTL:
 	jz	DoMapBX 		;AC000;
 					;    jz    DoMapBX
 	cmp	ax,IOCTL_BLOCK_REMOTE	;(4409h) IOCTL block dev redir (network)
-	jnz	DNJ2			;AC000;;NORMAL CALL
-					;DoMapBX:
+	jz	DoMapBX
+	cmp	ax,440Dh		; PC-88VA DISKCOPY private block IOCTLs
+	jnz	DNJ2
+	cmp	cx,08F6h		; Identify physical 2TD unit
+	jz	DoMapBX
+	cmp	cx,08F7h		; Raw 2TD session on that same unit
+	jnz	DNJ2
 DoMapBX:
 
 	or	bx,bx			; NS- drive letter associated in BL

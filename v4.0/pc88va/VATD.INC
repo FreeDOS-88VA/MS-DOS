@@ -359,8 +359,10 @@ TDUNITID:CMP    AH,0F6H         ;Private identity with physical BD unit.
         MOV     ES:[DI],AX
         JMP     TDOK
 TDNOTID:CMP     AH,0F4H
+        JE      TDRAWOP
+        CMP     AH,0F7H         ;Same raw packet; ASSIGN maps DISKCOPY only.
         JNE     TDBADCMD
-        JMP     TDRAW
+TDRAWOP:JMP     TDRAW
 TDACCESS:JMP    GIO_GAF
 TDBADCMD:
         JMP     CMDERR

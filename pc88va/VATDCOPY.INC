@@ -424,7 +424,7 @@ TDCALL: MOV     [TDPACKET],AL
         INC     BL
         XOR     BH,BH
         MOV     AX,440DH
-        MOV     CX,08F4H
+        MOV     CX,08F7H
         MOV     DX,OFFSET TDPACKET
         INT     21H
         POP     ES
