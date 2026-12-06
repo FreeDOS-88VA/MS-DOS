@@ -559,7 +559,8 @@ and the `make dist` digest check fixed by Opus). Bundle vaeg's `HOSTDRV.COM` and
 verify the vendored binary at build time. `CONFIG.SYS` sets
 `LASTDRIVE=H` on the distribution floppy so HOSTDRV has a free letter
 with every drive configuration (maintainer, 2026-12-06); installed
-systems need the same line in their own `CONFIG.SYS`. See [H1](H1-hostdrv.md).
+systems need the same line in their own `CONFIG.SYS`. HOSTDRV updated to
+the vaeg Rel.20261206 build (`e076ea2b`, prints the drive letter). See [H1](H1-hostdrv.md).
 
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
