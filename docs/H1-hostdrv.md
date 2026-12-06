@@ -15,27 +15,32 @@ not a build dependency. `make dist` includes the entire vendor directory.
 
 ## Verification
 
-- `make -j2 all check` passed. The baseline root comparison found two
-  additions (`HOSTDRV.COM`, `HOSTDRV.TXT`). `README.TXT` and the existing
-  build-identity banner in `COMMAND.COM` changed; all other root files
-  matched byte for byte. The on-disk COM matched the locked digest.
+Early implementation runs used `LASTDRIVE=E` (HOSTDRV took E:); the
+results below are for the final disk with `LASTDRIVE=H`.
+
+- `make -j2 all check` passed. Root inventory against the preview
+  candidate (c0c332a1…): `HOSTDRV.COM` and `HOSTDRV.TXT` added;
+  `README.TXT`, `CONFIG.SYS` and the build-identity banner in
+  `COMMAND.COM` changed; everything else byte-identical. The on-disk COM
+  matches the locked digest.
 - Two `make dist` runs produced byte-identical archives. The extracted
   source, built in an isolated network namespace with neither Git nor
-  NASM on `PATH`, produced a byte-identical D88. Flipping one byte in
-  the vendored COM made the builder reject it before composing a disk.
-- vaeg: VA 640 KiB, VA2 640 KiB, and VA2 256 KiB mounted as E:. `DIR`
-  and `TYPE` showed the known host text, the copy back to A: matched
-  byte for byte, and the reverse copy on a read-only mount copied zero
-  files and left the host folder unchanged.
-- VA2 with one 2TD drive: A: and C: remained usable. Auto-selection
-  still mounted silently as E: (the highest eligible free letter, not
-  the first); `HOSTDRV /VAEG D:` explicitly mounted the first free
-  letter. The pinned upstream program does not print its drive letter.
-- Without `--hostdrv-dir`, HOSTDRV printed its refusal and `VER` still
-  ran. Both VA and VA2 booted to A: and completed `VER` and `CHKDSK A:`.
-
-NOT RUN: real hardware (HOSTDRV is vaeg-only), writable host mounts,
-and VA3.
+  NASM on `PATH`, produced a byte-identical D88. Both the disk build and
+  `make dist` refuse a vendored COM that does not match the lock.
+- HOSTDRV deviates from the original brief in two ways, both upstream
+  behaviour kept unchanged: a successful mount prints nothing, and the
+  default letter is the highest free CDS up to `LASTDRIVE` (not the
+  first free one). `HOSTDRV /VAEG X:` picks a letter explicitly.
+- `/U` refuses while the host drive is current. After `/U`, vaeg revokes
+  the export; mounting again needs a vaeg restart with `--hostdrv-dir`.
+- `LASTDRIVE=H` is set in the distribution floppy's `CONFIG.SYS` only.
+  `SYS` and `FORMAT /S` transfer the system files, not `CONFIG.SYS` or
+  `HOSTDRV.COM`; installed 2TD or SASI systems need `LASTDRIVE=H` in
+  their own `CONFIG.SYS` (on a menu disk, the MS-DOS one). The review
+  confirmed that such systems mount on H: after that edit and may have
+  no free letter without it. `HOSTDRV.TXT` says this.
+- `SUBST H: A:\` makes HOSTDRV take G:. `ASSIGN` before HOSTDRV made the
+  install refuse (review run); not a supported combination.
 
 ## LASTDRIVE=H (maintainer, 2026-12-06)
 
@@ -54,5 +59,10 @@ configuration C: (2TD) and E: (SASI) stayed readable. Without
 `--hostdrv-dir`, HOSTDRV refused and DOS kept running. CHKDSK free
 memory drops by 256 bytes (523,952 → 523,696 at 640 KiB; 130,736 →
 130,480 at 256 KiB).
+
+NOT RUN: real hardware (HOSTDRV is vaeg-only), Windows hosts, VA3.
+Pre-existing, not H1: at 256 KiB, floppy `SYS` and `FORMAT /S` report
+insufficient memory (same on the 1ae6ce6 disk); 2TD and SASI transfers
+work at 256 KiB.
 
 [vaeg]: https://github.com/FreeDOS-88VA/vaeg

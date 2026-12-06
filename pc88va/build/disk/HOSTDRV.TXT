@@ -1,19 +1,30 @@
 HOSTDRV.COM - vaeg 専用ホストフォルダー接続ツール
 
 ホスト側のフォルダーを DOS のドライブとして使えます。
-vaeg エミュレーター専用です。実機では使えません。
+HOSTDRV に対応した vaeg (Linux、Windows の NTFS ローカルフォルダー)
+専用です。実機では使えません。
 
 1. vaeg の起動時に --hostdrv-dir <フォルダー> を指定します。
 2. DOS のプロンプトで HOSTDRV /VAEG を実行します。
-   空きドライブのうち末尾の文字が割り当てられます。
+   成功しても何も表示しません。空いているドライブ名のうち
+   LASTDRIVE までの末尾の文字が割り当てられます。
    このディスクの標準設定 (LASTDRIVE=H) では H: です (例: DIR H:)。
 
 通常は読み取り専用です。書き込みを許可する場合だけ、
 vaeg の起動時に --hostdrv-write も指定してください。
 
-引数なしで HOSTDRV を実行すると、使用法が表示されます。
   HOSTDRV /VAEG X:  ドライブ名を指定 (X: は空きドライブ名)
   HOSTDRV /VAEG /U  接続を解除
+引数を付けずに実行すると、この使い方を短く表示します。
+解除する前に、カレントドライブを H: 以外に移してください。
+解除したあとで再び使うには、vaeg を起動し直してください。
+
+SYS や FORMAT /S で作ったシステムディスク (2TD、SASI) には、
+このディスクの CONFIG.SYS と HOSTDRV.COM は写されません。
+そこで使うときは HOSTDRV.COM をコピーし、そのディスクの
+CONFIG.SYS に LASTDRIVE=H を書き足して (または書き換えて)
+起動し直してください。HDD 起動メニューのディスクでは、
+MS-DOS 用の CONFIG.SYS を編集します。
 
 BSD 2-Clause License
 

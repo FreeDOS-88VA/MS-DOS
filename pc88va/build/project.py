@@ -138,6 +138,8 @@ def dist(version):
     if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)*', version):
         raise SystemExit('VERSION must be a dotted numeric release version')
     verify_tools(ROOT / 'v4.0/src/TOOLS')
+    if digest((ROOT / HOSTDRV / 'HOSTDRV.COM').read_bytes()) != LOCK['hostdrv']['sha256']:
+        raise SystemExit('HOSTDRV.COM digest mismatch')
     entries = dict(files(ROOT, [*LOCK['msdos']['paths'], 'Makefile', 'BUILD.txt', HOSTDRV], IN_GIT))
     if IN_GIT:
         emu_files = files(EMU, ['GNUmakefile', 'platform.mk', 'src', 'LICENSE', 'README.md'], True)
