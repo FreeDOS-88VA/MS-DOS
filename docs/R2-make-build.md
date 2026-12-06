@@ -18,14 +18,17 @@ Use a clean release checkout when preparing release assets.
 
 `make dist` packages the lock's MS-DOS input paths (including the
 original DOS tools), the PC-88VA sources and in-tree builder, `Makefile`,
-`BUILD.txt`, `VERSION`, and the locked emu2 build sources and licence.
+`BUILD.txt`, `VERSION`, the locked emu2 build sources and licence, and
+`vendor/hostdrv/` (source, prebuilt `HOSTDRV.COM`, licence and provenance).
 The single top directory is `msdos4-va-4/` by default. The archive uses
 sorted paths, fixed permissions and zero timestamps and owners. The
 MS-DOS sources and PC-88VA port code are MIT (`LICENSE`); `pc88va/build/`
 and the top-level `Makefile` are GPL-2.0-or-later (`pc88va/build/COPYING`).
-Emu2 retains its own licence in
-`vendor/emu2/LICENSE`. The archive does not contain an emulator binary,
-a generated disk, or NEC media or ROMs.
+Emu2 retains its own licence in `vendor/emu2/LICENSE`. HOSTDRV is
+BSD-2-Clause (`vendor/hostdrv/LICENSE`); the disk includes the same
+licence in `HOSTDRV.TXT`. The builder verifies the prebuilt binary
+against `lock.json` and does not require NASM. The archive does not
+contain an emulator binary, a generated disk, or NEC media or ROMs.
 
 ## Builder lineage and verification
 

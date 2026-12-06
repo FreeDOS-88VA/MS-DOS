@@ -552,6 +552,11 @@ The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC` (track `main` for
   `DOS_ABORT`); follow-up. Accepted 2026-11-27 (fix by a Claude subagent,
   reviewed by another; pi runs were blocked by the provider filter).
 
+### H1 — HOSTDRV on the release disk
+
+Awaiting review. Bundle vaeg's `HOSTDRV.COM` and Japanese instructions;
+verify the vendored binary at build time. See [H1](H1-hostdrv.md).
+
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
 - A1 accepted 2026-11-23 (`docs/A1-aux-prn.md`, vaeg M163 = vaeg PR #86,
