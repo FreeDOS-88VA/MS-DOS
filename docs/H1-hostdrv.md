@@ -35,6 +35,24 @@ not a build dependency. `make dist` includes the entire vendor directory.
   ran. Both VA and VA2 booted to A: and completed `VER` and `CHKDSK A:`.
 
 NOT RUN: real hardware (HOSTDRV is vaeg-only), writable host mounts,
-and VA3. `LASTDRIVE` is unchanged in this step.
+and VA3.
+
+## LASTDRIVE=H (maintainer, 2026-12-06)
+
+HOSTDRV takes the highest free CDS above the physical drives and up to
+`LASTDRIVE`. With `LASTDRIVE=E`, a VA2 with two floppies, two 2TD drives
+and SASI (A:–E:) had no free letter. The disk's `CONFIG.SYS` now sets
+`LASTDRIVE=H`; `HOSTDRV.TXT` names H: as the default.
+
+Checked by Opus on vaeg main with the rebuilt disk: VA 640 KiB, VA2 640
+and 256 KiB, VA2 with one 2TD, and VA2 with two floppies, two 2TD drives
+and one SASI unit all mounted the host folder as H:; `DIR`, `TYPE` and
+`COPY H:→A:` worked, a read-only copy to H: copied 0 files and left the
+host folder unchanged, `HOSTDRV /VAEG /U` removed the drive, and with
+`--hostdrv-write` a copy to H: created the host file. In the full
+configuration C: (2TD) and E: (SASI) stayed readable. Without
+`--hostdrv-dir`, HOSTDRV refused and DOS kept running. CHKDSK free
+memory drops by 256 bytes (523,952 → 523,696 at 640 KiB; 130,736 →
+130,480 at 256 KiB).
 
 [vaeg]: https://github.com/FreeDOS-88VA/vaeg

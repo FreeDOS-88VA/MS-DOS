@@ -555,7 +555,9 @@ The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC` (track `main` for
 ### H1 — HOSTDRV on the release disk
 
 Awaiting review. Bundle vaeg's `HOSTDRV.COM` and Japanese instructions;
-verify the vendored binary at build time. See [H1](H1-hostdrv.md).
+verify the vendored binary at build time. `CONFIG.SYS` sets
+`LASTDRIVE=H` so HOSTDRV has a free letter on every drive configuration
+(maintainer, 2026-12-06). See [H1](H1-hostdrv.md).
 
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
