@@ -7,9 +7,9 @@ manual opt-in; neither `AUTOEXEC.BAT` nor `CONFIG.SYS` runs HOSTDRV. See
 `HOSTDRV.TXT` on the disk for Japanese instructions and the BSD licence.
 
 The source and binary in `vendor/hostdrv/` come from [vaeg][vaeg] commit
-`57275e4c09f9a0702c709b943625faa8807d71f2`, `tools/pc88va/hostdrv/`,
-Copyright (c) 2026 Nakata Maho, BSD-2-Clause. NASM reproduces the M193
-binary (`43de17e00d3264447b455552d6febdf7b74f39ba539fb144e91cdf1119a8f557`).
+`e076ea2b6a06ae71f31b518e0c2ef7c62ea8fd8a`, `tools/pc88va/hostdrv/`,
+Copyright (c) 2026 Nakata Maho, BSD-2-Clause. NASM reproduces the vaeg
+Rel.20261206 binary (`e9d80685418375723a8f01eba16dbe8a884ef6b4625ae7ad3f2a20355e59cf21`).
 The disk builder checks the prebuilt binary against the lock; NASM is
 not a build dependency. `make dist` includes the entire vendor directory.
 
@@ -28,7 +28,8 @@ results below are for the final disk with `LASTDRIVE=H`.
   NASM on `PATH`, produced a byte-identical D88. Both the disk build and
   `make dist` refuse a vendored COM that does not match the lock.
 - HOSTDRV deviates from the original brief in two ways, both upstream
-  behaviour kept unchanged: a successful mount prints nothing, and the
+  behaviour kept unchanged: the first vendored build (57275e4c) printed
+  nothing on success (the final build names the letter), and the
   default letter is the highest free CDS up to `LASTDRIVE` (not the
   first free one). `HOSTDRV /VAEG X:` picks a letter explicitly.
 - `/U` refuses while the host drive is current. After `/U`, vaeg revokes
@@ -60,9 +61,27 @@ configuration C: (2TD) and E: (SASI) stayed readable. Without
 memory drops by 256 bytes (523,952 → 523,696 at 640 KiB; 130,736 →
 130,480 at 256 KiB).
 
+## Final HOSTDRV (vaeg Rel.20261206, 2026-12-06)
+
+The vendored source and binary were updated to vaeg main `e076ea2b`
+(`HOSTDRV.COM` 15,013 bytes, SHA-256 e9d80685…; NASM reproduces it from
+the vendored files, which match that commit byte for byte). The program
+now names the letter on success (`HOSTDRV: H: is the host folder
+(read-only)` / `(writable)`) and explains refusals. `HOSTDRV.TXT` was
+updated to match. Checked by Opus with vaeg built from `e076ea2b`
+(Linux): VA 640 KiB, VA2 640/256 KiB, VA2 with one 2TD, and VA2 with two
+floppies, two 2TD drives and two SASI units mounted H: with DIR/TYPE/COPY
+working and read-only writes refused; `--hostdrv-write` showed
+`(writable)` and created the host file; `already installed`, the usage
+line for bare `HOSTDRV`, `HOSTDRV removed`, `not installed`, `host
+refused the folder` (no `--hostdrv-dir`, or a remount after `/U`),
+`J: is beyond LASTDRIVE`, `A: is in use or reserved`, and, with
+`SUBST G:`/`H:` on the full configuration, `no free drive letter` were
+all shown as expected.
+
 NOT RUN: real hardware (HOSTDRV is vaeg-only), Windows hosts, VA3.
 Pre-existing, not H1: at 256 KiB, floppy `SYS` and `FORMAT /S` report
 insufficient memory (same on the 1ae6ce6 disk); 2TD and SASI transfers
 work at 256 KiB.
 
-[vaeg]: https://github.com/FreeDOS-88VA/vaeg
+[vaeg]: https://github.com/nakatamaho/vaeg
