@@ -1,0 +1,50 @@
+HOSTDRV.COM - vaeg 専用ホストフォルダー接続ツール
+
+ホスト側のフォルダーを DOS のドライブとして使えます。
+HOSTDRV に対応した vaeg (Linux、Windows の NTFS ローカルフォルダー)
+専用です。実機では使えません。
+
+1. vaeg の起動時に --hostdrv-dir <フォルダー> を指定します。
+2. DOS のプロンプトで HOSTDRV /VAEG を実行します。
+   成功しても何も表示しません。空いているドライブ名のうち
+   LASTDRIVE までの末尾の文字が割り当てられます。
+   このディスクの標準設定 (LASTDRIVE=H) では H: です (例: DIR H:)。
+
+通常は読み取り専用です。書き込みを許可する場合だけ、
+vaeg の起動時に --hostdrv-write も指定してください。
+
+  HOSTDRV /VAEG X:  ドライブ名を指定 (X: は空きドライブ名)
+  HOSTDRV /VAEG /U  接続を解除
+引数を付けずに実行すると、この使い方を短く表示します。
+解除する前に、カレントドライブを H: 以外に移してください。
+解除したあとで再び使うには、vaeg を起動し直してください。
+
+SYS や FORMAT /S で作ったシステムディスク (2TD、SASI) には、
+このディスクの CONFIG.SYS と HOSTDRV.COM は写されません。
+そこで使うときは HOSTDRV.COM をコピーし、そのディスクの
+CONFIG.SYS に LASTDRIVE=H を書き足して (または書き換えて)
+起動し直してください。HDD 起動メニューのディスクでは、
+MS-DOS 用の CONFIG.SYS を編集します。
+
+BSD 2-Clause License
+
+Copyright (c) 2026 Nakata Maho
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR "AS IS" AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

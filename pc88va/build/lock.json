@@ -235,6 +235,10 @@
       "country.sys"
     ]
   },
+  "hostdrv": {
+    "commit": "57275e4c09f9a0702c709b943625faa8807d71f2",
+    "sha256": "43de17e00d3264447b455552d6febdf7b74f39ba539fb144e91cdf1119a8f557"
+  },
   "disk": {
     "image": "msdos4-pc88va-2hd.d88",
     "d88_name": "MSDOS4-PC88VA",
@@ -247,6 +251,7 @@
     "text_files": [
       "AUTOEXEC.BAT",
       "CONFIG.SYS",
+      "HOSTDRV.TXT",
       "README.TXT"
     ],
     "serial": "1988-0617"

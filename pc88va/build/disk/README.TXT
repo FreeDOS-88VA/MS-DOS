@@ -9,6 +9,7 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT を参照。
   2TD からの起動 (2TD があると SASI のドライブ名は 2TD の後になります)
   FORMAT / SYS、PC-Engine にも対応した HDD 起動メニュー
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
+  vaeg 専用のホストフォルダー接続: HOSTDRV.TXT を参照。
 
 ソース: https://github.com/FreeDOS-88VA/MS-DOS
 ブランチ: release/msdos-va (ビルドは make)

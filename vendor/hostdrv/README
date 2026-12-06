@@ -1,0 +1,12 @@
+HOSTDRV.COM — vaeg DOS host-folder redirector
+
+Origin: https://github.com/FreeDOS-88VA/vaeg
+Commit: 57275e4c09f9a0702c709b943625faa8807d71f2
+Path: tools/pc88va/hostdrv/
+Copyright (c) 2026 Nakata Maho. BSD-2-Clause; see LICENSE.
+
+To reproduce HOSTDRV.COM, run in this directory:
+    nasm -w+error -f bin -I ./ -o HOSTDRV.COM hostdrv.asm
+
+SHA-256: 43de17e00d3264447b455552d6febdf7b74f39ba539fb144e91cdf1119a8f557
+The MS-DOS disk build uses the checked-in binary and does not need NASM.
