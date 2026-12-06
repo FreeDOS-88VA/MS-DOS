@@ -554,7 +554,8 @@ The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC` (track `main` for
 
 ### H1 — HOSTDRV on the release disk
 
-Awaiting review. Bundle vaeg's `HOSTDRV.COM` and Japanese instructions;
+Accepted 2026-12-06 (pi review: no blocker; installed-system guidance
+and the `make dist` digest check fixed by Opus). Bundle vaeg's `HOSTDRV.COM` and Japanese instructions;
 verify the vendored binary at build time. `CONFIG.SYS` sets
 `LASTDRIVE=H` on the distribution floppy so HOSTDRV has a free letter
 with every drive configuration (maintainer, 2026-12-06); installed
