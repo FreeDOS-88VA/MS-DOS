@@ -20,7 +20,7 @@ import struct
 import subprocess
 import sys
 
-from project import EMU, HERE, LOCK, digest, identity, release_identity, stage_sources, verify_tools
+from project import EMU, HERE, HOSTDRV, LOCK, ROOT, digest, identity, release_identity, stage_sources, verify_tools
 
 BIOSSEG = 0x1000
 SECTOR = 1024
@@ -202,6 +202,9 @@ def main():
     parser.add_argument('--messages', choices=('en', 'ja'), default='ja')
     args = parser.parse_args()
     lock = LOCK
+    hostdrv = (ROOT / HOSTDRV / 'HOSTDRV.COM').read_bytes()
+    if digest(hostdrv) != lock['hostdrv']['sha256']:
+        raise SystemExit('HOSTDRV.COM digest mismatch')
     out = args.output.resolve()
     if out.exists():
         raise SystemExit('output directory exists: %s' % out)
@@ -344,6 +347,7 @@ def main():
     files = [('IO.SYS', iosys, 0x07), ('MSDOS.SYS', msdos_sys, 0x07),
              ('COMMAND.COM', command, 0x20)]
     files += [(name, text[name], 0x20) for name in sorted(text)]
+    built['HOSTDRV.COM'] = hostdrv
     files += [(name, built[name], 0x20) for name in sorted(built)]
     serial = int(disk['serial'].replace('-', ''), 16)
     raw = compose(boot, files, disk['label'], fat_date, serial)

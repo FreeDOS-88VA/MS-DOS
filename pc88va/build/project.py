@@ -18,6 +18,7 @@ IN_GIT = (ROOT / '.git').exists()
 LOCK = json.loads((HERE / 'lock.json').read_text())
 EMU = ROOT / 'build/emu2'
 VENDOR = 'vendor/emu2'
+HOSTDRV = 'vendor/hostdrv'
 OUT = ROOT / 'out'
 
 
@@ -137,7 +138,7 @@ def dist(version):
     if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)*', version):
         raise SystemExit('VERSION must be a dotted numeric release version')
     verify_tools(ROOT / 'v4.0/src/TOOLS')
-    entries = dict(files(ROOT, [*LOCK['msdos']['paths'], 'Makefile', 'BUILD.txt'], IN_GIT))
+    entries = dict(files(ROOT, [*LOCK['msdos']['paths'], 'Makefile', 'BUILD.txt', HOSTDRV], IN_GIT))
     if IN_GIT:
         emu_files = files(EMU, ['GNUmakefile', 'platform.mk', 'src', 'LICENSE', 'README.md'], True)
     else:
