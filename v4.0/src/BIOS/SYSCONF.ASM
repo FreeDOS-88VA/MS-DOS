@@ -128,6 +128,9 @@ ASSUME	CS:SYSINITSEG,DS:NOTHING,ES:NOTHING,SS:NOTHING
 	EXTRN	DeviceParameters:byte
 	EXTRN	MEMORY_SIZE:word
 	EXTRN	BUFFERS:word
+	IFDEF	PC88VA
+	EXTRN	VA_AREA_LOW:word,VA_AREA_TOP:word,VA_AREA_NEXT:word ;AN C2
+	ENDIF
 	EXTRN	FILES:byte,NUM_CDS:byte
 	EXTRN	DOSINFO:dword,ENTRY_POINT:dword
 	EXTRN	FCBS:byte,KEEP:byte
@@ -810,8 +813,24 @@ TRYI:
 	je	Multi_Try_J			;AN026;
 	cmp	Multi_Pass_Id, 3		;AN026; the third pass for INSTALL= ?
 	je	Multi_Try_I			;AN026;
+	IFDEF	PC88VA
+	cmp	ah,'2'				;AN C2; BIOSAREA=, normal pass only
+	jne	TryVAInstall
+	call	ParseVAArea
+	jnc	VAParsed
+	jmp	BADOP
+VAParsed:
+	jmp	COFF
+TryVAInstall:
+	ENDIF
 	cmp	ah, 'I' 			;AN018; INSTALL= command?
+	IFDEF	PC88VA
+	je	VAInstall
+	jmp	TryB				;AN C2; Parser makes this a near jump.
+VAInstall:
+	ELSE
 	jne	TryB				;AN018; the first pass is for normal operation.
+	ENDIF
 	or	Install_Flag, HAVE_INSTALL_CMD	;AN018; Set the flag
 	jmp	coff				;AN018; and handles the next command
 
@@ -853,6 +872,106 @@ Multi_Pass_Coff:				;AN023;
 	jmp	Coff				;AN018; To handle next INSTALL= commands.
 
 ;------------------------------------------------------------------------------
+
+	IFDEF	PC88VA
+;AN C2; Parse the normalized (upper-case) BIOSAREA operand at ES:SI.
+; The normal CONFIG.SYS line reader still owns CHRPTR and COUNT.
+VA_Default db	'DEFAULT'
+VA_NEC	db	'NEC'
+ParseVAArea proc near
+	mov	bx,[VA_AREA_TOP]
+	mov	[VA_AREA_NEXT],bx	; Invalid or keyword: reserve the whole area.
+	cmp	al,LF
+	jne	VAFindEnd
+	dec	Chrptr			; Let NEWLINE see this empty line's LF.
+	inc	Count
+	stc
+	ret
+VAFindEnd:
+	mov	di,si
+VAFindNext:
+	mov	al,es:[di]
+	cmp	al,' '
+	jbe	VAEndToken
+	inc	di
+	jmp	VAFindNext
+VAEndToken:
+	mov	cx,di
+	sub	cx,si
+	jz	VAInvalid
+VATail:
+	cmp	al,CR
+	je	VAValue
+	cmp	al,LF
+	je	VAValue
+	cmp	al,' '
+	je	VASkip
+	cmp	al,9
+	jne	VAInvalid
+VASkip:
+	inc	di
+	mov	al,es:[di]
+	jmp	VATail
+VAValue:
+	push	si
+	push	cx
+	mov	di,si
+	mov	si,OFFSET VA_NEC
+	cmp	cx,3
+	je	VAKeyword
+	mov	si,OFFSET VA_Default
+	cmp	cx,7
+	jne	VAHexStart
+VAKeyword:
+	repe	cmpsb
+VAHexStart:
+	pop	cx
+	pop	si
+	je	VAAccept
+	mov	di,si
+	add	di,cx
+	cmp	byte ptr es:[di-1],'H'
+	jne	VAHexInit
+	dec	cx
+	jz	VAInvalid
+VAHexInit:
+	xor	bx,bx
+VAHexDigit:
+	mov	al,es:[si]
+	inc	si
+	sub	al,'0'
+	jb	VAInvalid
+	cmp	al,9
+	jbe	VAShift
+	sub	al,'A'-'0'
+	jb	VAInvalid
+	cmp	al,5
+	ja	VAInvalid
+	add	al,10
+VAShift:
+	test	bx,0F000h		; Reject overflow (leading zeroes are OK).
+	jnz	VAInvalid
+	shl	bx,1
+	shl	bx,1
+	shl	bx,1
+	shl	bx,1
+	xor	ah,ah
+	or	bx,ax
+	loop	VAHexDigit
+	cmp	bx,[VA_AREA_LOW]
+	jb	VAInvalid
+	cmp	bx,[VA_AREA_TOP]
+	ja	VAInvalid
+	mov	[VA_AREA_NEXT],bx
+	jmp	SHORT VAAccept
+VAInvalid:
+	stc
+	ret
+VAAccept:
+	clc
+	ret
+ParseVAArea endp
+	ENDIF
 
 Sysinit_Parse	proc
 ;Set up registers for SysParse

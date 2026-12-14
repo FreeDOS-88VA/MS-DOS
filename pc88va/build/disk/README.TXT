@@ -11,6 +11,12 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT を参照。
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
   vaeg 専用のホストフォルダー接続: HOSTDRV.TXT を参照。
 
+CONFIG.SYS の BIOSAREA= (16 進セグメント、既定値 1340)
+  指定値より下を ROM に残し、1340:0 手前までを DOS に使用。
+  1000 は全域を DOS に使用 (一部の ROM 機能は動作しません)。
+  ROM フック・初期値: 10400h-111E3h
+  拡張グラフィック BIOS の作業領域: 11400h-130ABh 付近
+
 ソース: https://github.com/FreeDOS-88VA/MS-DOS
 ブランチ: release/msdos-va (ビルドは make)
 

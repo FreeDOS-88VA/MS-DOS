@@ -8,10 +8,11 @@
 ; VAIO - SYSINIT1 - SYSCONF - SYSINIT2 - SYSIMES.
 ;
 ; VABOOT loads IO.SYS at BIOSSEG:0 with MSDOS.SYS following it and passes
-; the MSDOS.SYS segment in DX.  The firmware keeps its work areas below
-; BIOSSEG, so nothing is placed there.
+; the MSDOS.SYS segment in DX. Keep the firmware work area intact until
+; SYSINIT has read CONFIG.SYS.
 
 BIOSSEG EQU     1340H           ;Load segment of IO.SYS.
+BIOSLOW EQU     1000H           ;Start of optional BIOSAREA allocations.
 NUNITS  EQU     2               ;Floppy drives A: and B:.
 SECSIZ  EQU     1024            ;2HD: 1024-byte sectors,
 SECTRK  EQU     8               ;  8 sectors per track,
@@ -27,6 +28,7 @@ SYSINITSEG SEGMENT PUBLIC 'SYSTEM_INIT'
         EXTRN   SYSINIT:FAR
         EXTRN   CURRENT_DOS_LOCATION:WORD
         EXTRN   FINAL_DOS_LOCATION:WORD
+        EXTRN   VA_AREA_LOW:WORD,VA_AREA_TOP:WORD,VA_AREA_NEXT:WORD
         EXTRN   DEVICE_LIST:DWORD
         EXTRN   MEMORY_SIZE:WORD
         EXTRN   DEFAULT_DRIVE:BYTE
@@ -2695,6 +2697,9 @@ HWSIZE: ADD     AX,15
         ASSUME  DS:SYSINITSEG
         MOV     [CURRENT_DOS_LOCATION],BP
         MOV     [FINAL_DOS_LOCATION],DX
+        MOV     [VA_AREA_LOW],BIOSLOW
+        MOV     [VA_AREA_TOP],BIOSSEG
+        MOV     [VA_AREA_NEXT],BIOSSEG
         MOV     [MEMORY_SIZE],CX
         MOV     WORD PTR [DEVICE_LIST],OFFSET DEVSTART
         MOV     WORD PTR [DEVICE_LIST+2],CS

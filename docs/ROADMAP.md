@@ -562,6 +562,13 @@ with every drive configuration (maintainer, 2026-12-06); installed
 systems need the same line in their own `CONFIG.SYS`. HOSTDRV updated to
 the vaeg Rel.20261206 build (`e076ea2b`, prints the drive letter). See [H1](H1-hostdrv.md).
 
+### C2 — Preserve the VA ROM work area (awaiting review)
+
+Load IO.SYS at `1340h` on floppy, 2TD and SASI, including the boot menu.
+`CONFIG.SYS` can let DOS use part or all of `10000h–133FFh` with
+`BIOSAREA=<segment>`; the default leaves it all to the ROM. See
+[C2 design, gates and limitations](C2-biosseg.md).
+
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
 - A1 accepted 2026-11-23 (`docs/A1-aux-prn.md`, vaeg M163 = vaeg PR #86,

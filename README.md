@@ -18,6 +18,13 @@ tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
 For the SASI boot menu, PC-Engine capture procedure, and current test limits,
 see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
+`CONFIG.SYS` can set `BIOSAREA=` to a hexadecimal segment from `1000` to
+`1340`. The default (`1340`, `DEFAULT`, or `NEC`) preserves the ROM's
+whole work area. Lower values let DOS use the RAM from that segment up
+to `1340:0`, exclusive. ROM hooks and defaults (including animation and
+editor hooks) use `10400h–111E3h`; extended graphics use workspace from
+`11400h` to about `130ABh`. Leave the default if you need the ROM services. See [C2 — BIOS work area](docs/C2-biosseg.md).
+
 # License
 
 The MS-DOS sources and PC-88VA port code are [MIT-licensed](LICENSE).

@@ -232,6 +232,17 @@ ENTRY_POINT		LABEL	DWORD
 FINAL_DOS_LOCATION	DW	0000
 DEVICE_LIST		DD	00000000
 
+	IFDEF	PC88VA
+;AN C2; Bounds supplied by VAIO. VA_AREA_NEXT starts at the reserved end.
+	PUBLIC	VA_AREA_LOW,VA_AREA_TOP,VA_AREA_NEXT
+VA_AREA_LOW	DW	0
+VA_AREA_TOP	DW	0
+VA_AREA_NEXT	DW	0
+VA_ARENA_NEXT	DW	0		; Nonzero only while allocating in the hole.
+VA_ARENA_LIM	DW	0
+VA_BUFFERS_EARLY DB	0
+	ENDIF
+
 SYSI_Country		LABEL	DWORD		;J.K. 5/29/86 Pointer to
 			DW	0000		;country table in DOS
 			DW	0000
@@ -987,9 +998,26 @@ MulTrk_Flag_Done:			    ;AN002;
 	PUSH	CS
 	POP	DS
 	INVOKE	ROUND
+	IFDEF	PC88VA
+	mov	ax,[VA_AREA_NEXT]
+	cmp	ax,[VA_AREA_TOP]
+	jae	VAFiles
+	inc	[VA_BUFFERS_EARLY]
+	call	VAAllocBuffers		;AN C2; Give disk buffers first choice.
+VAFiles:
+	ENDIF
 	MOV	AL,[FILES]
 	SUB	AL,5
 	JBE	DOFCBS
+	IFDEF	PC88VA
+	push	ax
+	mov	ah,SIZE SF_ENTRY
+	mul	ah
+	add	ax,6
+	call	ParaRound
+	call	VABeginArea
+	pop	ax
+	ENDIF
 	push	ax			;AN005;
 	mov	al, DEVMARK_FILES	;AN005;
 	call	SetDevMark		;AN005; Set DEVMARK for SFTS (FILES)
@@ -1018,6 +1046,9 @@ MulTrk_Flag_Done:			    ;AN002;
 	ADD	DI,AX
 	XOR	AX,AX
 	REP	STOSB			;CLEAN OUT THE STUFF
+	IFDEF	PC88VA
+	call	VAEndArea
+	ENDIF
 
 ;------------------------------------------------------------------------------
 ; Allocate FCBs
@@ -1026,6 +1057,14 @@ DOFCBS:
 	PUSH	CS
 	POP	DS
 	INVOKE	ROUND
+	IFDEF	PC88VA
+	mov	al,[FCBS]
+	mov	ah,SIZE SF_ENTRY
+	mul	ah
+	add	ax,SIZE SF-2
+	call	ParaRound
+	call	VABeginArea
+	ENDIF
 	mov	al, DEVMARK_FCBS	;AN005;='X'
 	call	SetDevMark		;AN005;
 	MOV	AL,[FCBS]
@@ -1066,6 +1105,15 @@ FillLoop:
 	MOV	WORD PTR ES:[DI-(SIZE sf_entry)+sf_position+2],0
 	POP	CX
 	LOOP	FillLoop
+	IFDEF	PC88VA
+	call	VAEndArea
+	cmp	[VA_BUFFERS_EARLY],0
+	jne	VABuffersDone
+	call	VAAllocBuffers
+VABuffersDone:
+	jmp	BUF1
+VAAllocBuffers:
+	ENDIF
 
 ;------------------------------------------------------------------------------
 ; Allocate Buffers
@@ -1316,6 +1364,32 @@ $$IF1:
 ;	$ENDIF					;AN000;
 $$EN1:
 	invoke Round				;AN000; get [MEMHI]:[MEMLO]
+	IFDEF	PC88VA
+;AN C2; A fitting conventional cache has one bucket (30 buffers alone
+; exceed the hole). Include the rounded hash and optional read-ahead.
+	cmp	[Buffer_Slash_X],0
+	jne	VABufferArena
+	cmp	ds:[bx.EMS_MODE],-1
+	jne	VABufferArena
+	cmp	[BufferBuckets],1
+	jne	VABufferArena
+	mov	ax,[SingleBufferSize]
+	mul	[Buffers]
+	or	dx,dx
+	jnz	VABufferArena
+	call	ParaRound
+	mov	cx,ax
+	mov	ax,[SingleBufferSize]
+	sub	ax,BUFINSIZ
+	mul	[H_Buffers]
+	or	dx,dx
+	jnz	VABufferArena
+	call	ParaRound
+	add	ax,cx
+	add	ax,(SIZE BUFFER_HASH_ENTRY+15)/16
+	call	VABeginArea
+VABufferArena:
+	ENDIF
 	mov	al, DEVMARK_BUF 		;AN005; ='B'
 	call	SetDevMark			;AN005;
 ;Now, allocate Hash table at [memhi]:[memlo]. AX = Hash_Count.
@@ -1368,6 +1442,12 @@ $$EN13:
 	    call   Round			;AN000;
 ;	$ENDIF					;AN000;
 $$IF16:
+	IFDEF	PC88VA
+	call	VAEndArea
+	push	cs
+	pop	ds
+	ret
+	ENDIF
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;J.K. END OF NEW BUFFER SCHEME.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1399,6 +1479,18 @@ $$IF16:
 ;------------------------------------------------------------------------------
 BUF1:
 	INVOKE	ROUND
+	IFDEF	PC88VA
+	LES	DI,[DOSINFO]
+	mov	al,es:[di.SYSI_NUMIO]
+	cmp	al,[NUM_CDS]
+	jae	VACDSSize
+	mov	al,[NUM_CDS]
+VACDSSize:
+	mov	ah,SIZE curdir_list
+	mul	ah
+	call	ParaRound
+	call	VABeginArea
+	ENDIF
 	push	ax				;AN005;
 	mov	ax, DEVMARK_CDS 		;AN005;='L'
 	call	SetDevMark			;AN005;
@@ -1426,6 +1518,9 @@ GOTNCDS:
 ASSUME	DS:NOTHING
 	LES	DI,ES:[DI.SYSI_CDS]
 	CALL	FOOSET
+	IFDEF	PC88VA
+	call	VAEndArea
+	ENDIF
 
 ;------------------------------------------------------------------------------
 ; Allocate Space for Internal Stack
@@ -1856,6 +1951,46 @@ Install_Error_Exit:				;AN021;
 Install_Exit_Ret:
 	ret
 Do_Install_Exec endp
+
+	IFDEF	PC88VA
+;AN C2; AX is the paragraph count excluding the DEVMARK. Only final,
+; paragraph-aligned allocations (MEMLO=0) may borrow this cursor. No
+; CONFIG image, device, MCB or DOS arena state is moved into the hole.
+VABeginArea proc near
+	push	dx
+	mov	dx,cs:[VA_AREA_NEXT]
+	add	ax,dx
+	inc	ax			; DEVMARK paragraph
+	cmp	ax,cs:[VA_AREA_TOP]
+	ja	VABeginDone
+	mov	ax,cs:[MEMHI]
+	mov	cs:[VA_ARENA_NEXT],ax
+	mov	ax,cs:[ALLOCLIM]
+	mov	cs:[VA_ARENA_LIM],ax
+	mov	cs:[MEMHI],dx
+	mov	ax,cs:[VA_AREA_TOP]
+	inc	ax			; ROUND rejects equality; the end may equal TOP.
+	mov	cs:[ALLOCLIM],ax
+VABeginDone:
+	pop	dx
+	ret
+VABeginArea endp
+
+VAEndArea proc near
+	push	ax
+	xor	ax,ax
+	xchg	ax,cs:[VA_ARENA_NEXT]
+	or	ax,ax
+	jz	VAEndDone
+	xchg	ax,cs:[MEMHI]
+	mov	cs:[VA_AREA_NEXT],ax
+	mov	ax,cs:[VA_ARENA_LIM]
+	mov	cs:[ALLOCLIM],ax
+VAEndDone:
+	pop	ax
+	ret
+VAEndArea endp
+	ENDIF
 
 Public	ParaRound
 ParaRound:

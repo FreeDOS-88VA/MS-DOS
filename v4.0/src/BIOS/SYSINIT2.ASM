@@ -1519,6 +1519,9 @@ COMTAB	LABEL	BYTE
 	db	7,"COMMENT",  'Y'       ;AN000;
 	db	3,"REM",      '0'       ;AN004;
 	db	8,"SWITCHES", '1'       ;AN013;
+	IFDEF	PC88VA
+	DB	8,"BIOSAREA", '2'	;AN C2
+	ENDIF
 	DB	0
 
 public DeviceParameters
