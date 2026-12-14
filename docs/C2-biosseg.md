@@ -111,5 +111,31 @@ qualified by this gate.
 with networking disabled, a fresh extraction reproduced the D88, XZ and
 SHA256SUMS byte-for-byte.
 
+## Distribution CONFIG.SYS: BUFFERS=6
+
+Maintainer decision (2026-12-14), from the C3 survey: the distribution
+`CONFIG.SYS` now has `BUFFERS=6` instead of `BUFFERS=10`. Each buffer holds
+one 1,024-byte sector plus a 20-byte header; six use 6,288 bytes, ten
+10,464. On vaeg (2HD, VA2) the C3 benchmark measured a 200 KiB `COPY` 1.3%
+slower and a full-root `DIR` 3.7% slower than with ten buffers. Removing
+DOS's EMS-backed buffers (`BUFFERS /X`, 896 bytes in C3's prototype) was
+deferred.
+
+CHKDSK free bytes, 2HD boot, distribution `CONFIG.SYS`
+(`FILES=20`, `BUFFERS=6`, `LASTDRIVE=H`):
+
+| BIOSAREA | VA 640 KiB | VA2 640 KiB | VA2 256 KiB |
+|---|---:|---:|---:|
+| Omitted (default `1340`) | 514,560 | 514,560 | 121,344 |
+| `1120` | 522,768 | 522,768 | 129,552 |
+| `1000` | 522,768 | 522,768 | 129,552 |
+
+With `1000` or `1120` the six buffers, the SFT, FCBS and CDS all fit in
+the area given to DOS, so the figure does not depend on the buffer count
+(ten buffers also fit with `1000`; see Step 2). `1120` keeps the ROM hook
+and default tables at `10400h–111E3h` at no cost in free memory with
+six buffers. va.4 (`BUFFERS=10`, IO.SYS at `1000h`) had 523,696 and
+130,480.
+
 **NOT RUN:** physical VA/VA2/VA3, an EMS-backed `/X` allocation, exhaustive
 ROM graphics/editor or expansion BIOS tests, and a dedicated non-VA build.

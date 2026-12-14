@@ -566,7 +566,9 @@ the vaeg Rel.20261206 build (`e076ea2b`, prints the drive letter). See [H1](H1-h
 
 Load IO.SYS at `1340h` on floppy, 2TD and SASI, including the boot menu.
 `CONFIG.SYS` can let DOS use part or all of `10000h–133FFh` with
-`BIOSAREA=<segment>`; the default leaves it all to the ROM. See
+`BIOSAREA=<segment>`; the default leaves it all to the ROM. The
+distribution `CONFIG.SYS` uses `BUFFERS=6` (was 10). Removing DOS's
+EMS-backed buffers (896 bytes, C3 survey) is deferred. See
 [C2 design, gates and limitations](C2-biosseg.md).
 
 ## Devices (later)
