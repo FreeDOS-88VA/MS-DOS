@@ -562,7 +562,7 @@ with every drive configuration (maintainer, 2026-12-06); installed
 systems need the same line in their own `CONFIG.SYS`. HOSTDRV updated to
 the vaeg Rel.20261206 build (`e076ea2b`, prints the drive letter). See [H1](H1-hostdrv.md).
 
-### C2 — Preserve the VA ROM work area (awaiting review)
+### C2 — Preserve the VA ROM work area (accepted 2026-12-14)
 
 Load IO.SYS at `1340h` on floppy, 2TD and SASI, including the boot menu.
 `CONFIG.SYS` can let DOS use part or all of `10000h–133FFh` with
@@ -570,6 +570,10 @@ Load IO.SYS at `1340h` on floppy, 2TD and SASI, including the boot menu.
 distribution `CONFIG.SYS` uses `BUFFERS=6` (was 10). Removing DOS's
 EMS-backed buffers (896 bytes, C3 survey) is deferred. See
 [C2 design, gates and limitations](C2-biosseg.md).
+Accepted 2026-12-14 after an independent review (Claude fallback; the pi
+review was stopped by its provider's filter): no blockers; the review's
+documentation fixes, recognition of the va.4 2TD IPL by `SYS`, and an IPL
+mismatch message are in `d30e928`. Physical-hardware boot not yet run.
 
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
