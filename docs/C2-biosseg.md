@@ -11,15 +11,23 @@ RAM below `10000h`, including the low JFP and gaiji areas.
 | Setting | Effect |
 |---|---|
 | Omitted, `1340`, `DEFAULT`, or `NEC` | Leave the whole `10000h–133FFh` range to the ROM. This is the shipped default. |
-| `1120` | Keep `10000h–111FFh`; DOS may use `11200h–133FFh`. Do not rely on extended graphics in this mode. |
-| `1000` | Let DOS use the whole 13 KiB range. Do not use ROM services that need it. |
+| `1140` | Keep `10000h–113FFh`, including the ROM hook tables and VA2 printer-expansion state; give the graphics work area to DOS. |
+| `1120` | Keep `10000h–111FFh`, including the hook tables; give the VA2 printer-expansion state and graphics work area to DOS. |
+| `1000` | Give the whole 13 KiB range to DOS. |
 
 Known ROM users include the fixed hooks and defaults at
 `10400h–111E3h`, including animation (`INT 88h`), editor initialization
-(`INT 94h`) and VA2 extension hooks. Extended graphics (`INT 87h`) uses
-workspace in segment `1140h` up to about `130ABh`. These are observed RAM
-ranges, not a complete service compatibility map. Keeping the range
-intact does not initialize graphics or install any PC-Engine extensions.
+(`INT 94h`, writes at `10408h`) and VA2 extension hooks. VA2 printer
+expansion (`INT 98h`) writes in `112B4h–113E1h`. Extended graphics
+(`INT 87h`) uses workspace from `11400h` up to about `130ABh`.
+
+SYSINIT allocates disk buffers from the bottom of the RAM given to DOS,
+then the SFT, FCBS and CDS as space permits. A ROM service that writes
+into RAM given to DOS can overwrite cached sectors or file tables and
+damage files. Leave the default if you need all the ROM services. The
+observed RAM ranges are not a complete service compatibility map.
+Keeping the range intact does not initialize graphics or install any
+PC-Engine extensions.
 
 A malformed or out-of-range value gets the usual CONFIG.SYS command
 error and line number and selects `1340`. If more than one `BIOSAREA`
@@ -36,8 +44,10 @@ that the two kernel files, rounded to 1 KiB, end below `30000h`. The
 Step 1 and Step 2 load extents ended at `25400h` and `25800h` exclusive.
 The IPL, stack and boot buffers above the load area fit below 256 KiB.
 Update bootable media with the new `SYS` or `FORMAT /S`: the IPL and
-IO.SYS must match. `SYS` also refreshes the SASI DOS-loader blocks when
-upgrading a recognized old menu IPL.
+IO.SYS must match. C2 IO.SYS reports a mismatch and halts if entered at
+an old load address. `SYS` updates recognized va.4 2TD and SASI IPLs
+without a replacement prompt; it also refreshes the SASI DOS-loader
+blocks when upgrading a recognized old menu IPL.
 
 VAIO passes the bounds to SYSINIT; this CONFIG.SYS command and allocator
 are VA-only. SYSINIT uses the existing final allocation code with a
@@ -71,7 +81,7 @@ the smoke workload on every tested path. Free conventional bytes:
 These are separate boot fixtures; installed CONFIG.SYS, device count and
 resident device code can affect the numbers.
 
-**Step 2:** Floppy boots with the shipped `FILES=20`, `BUFFERS=10`,
+**Step 2:** Floppy boots with the then-shipped `FILES=20`, `BUFFERS=10`,
 `LASTDRIVE=H` showed:
 
 | BIOSAREA | CHKDSK free at 640 KiB | 256 KiB |
@@ -96,7 +106,8 @@ under the default, each alias, `1000`, and `1120` with seven buffers.
 `DISKCOPY A: B: /V` produced identical 2HD sector data with the default,
 `1000`, and `1120` on stock vaeg. A `BUFFERS=1` floppy round trip and
 `FC /B` also passed with BIOSAREA omitted and with `1000` on a batch-file
-rerun; the earlier interactive run did not finish the comparison.
+rerun. The earlier interactive "did not return" result was an early
+capture while `FC` was still running, not a hang.
 `JFP ROM` and `JFP FEP` both converted and echoed `日本` with the default
 and `1000`.
 
@@ -127,15 +138,21 @@ CHKDSK free bytes, 2HD boot, distribution `CONFIG.SYS`
 | BIOSAREA | VA 640 KiB | VA2 640 KiB | VA2 256 KiB |
 |---|---:|---:|---:|
 | Omitted (default `1340`) | 514,560 | 514,560 | 121,344 |
+| `1140` | 522,048 | 522,048 | 128,832 |
 | `1120` | 522,768 | 522,768 | 129,552 |
 | `1000` | 522,768 | 522,768 | 129,552 |
 
-With `1000` or `1120` the six buffers, the SFT, FCBS and CDS all fit in
-the area given to DOS, so the figure does not depend on the buffer count
-(ten buffers also fit with `1000`; see Step 2). `1120` keeps the ROM hook
-and default tables at `10400h–111E3h` at no cost in free memory with
-six buffers. va.4 (`BUFFERS=10`, IO.SYS at `1000h`) had 523,696 and
-130,480.
+With `1000` or `1120` the six buffers, the additional SFT, FCBS and CDS
+all fit in the area given to DOS (ten buffers also fit with `1000`; see
+Step 2). `1120` preserves the hook tables, but gives the VA2 `INT 98h`
+state to DOS. `1140` preserves both while giving DOS the graphics work
+area, at a cost of 720 free bytes relative to `1120`. With `1140` on all
+three configurations, the DOS list of lists and RAM captures showed the
+hash at `1141:0`, buffers from `1142:0`, the additional SFT at `12CB:0`,
+and FCBS at `1304:0`. The CDS did not fit and were in the arena at
+`1EE2:0`. `10000h–113FFh` was unchanged from before the IPL through
+`CHKDSK A:` on all three configurations. va.4 (`BUFFERS=10`, IO.SYS at
+`1000h`) had 523,696 and 130,480 free bytes at 640 and 256 KiB respectively.
 
 **NOT RUN:** physical VA/VA2/VA3, an EMS-backed `/X` allocation, exhaustive
 ROM graphics/editor or expansion BIOS tests, and a dedicated non-VA build.

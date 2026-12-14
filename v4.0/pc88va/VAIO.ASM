@@ -2633,7 +2633,16 @@ RESEND  LABEL   BYTE            ;End of resident BIOS without SASI.
 ; Entered from VABOOT with DX = MSDOS.SYS segment.  Keep the boot stack:
 ; SYSINIT moves MSDOS.SYS over this initialization code while it still
 ; uses the stack it inherits, so that stack must lie outside IO.SYS.
-HWINIT: CLD
+HWINIT: PUSH    AX              ;Keep the boot marker on a matching IPL.
+        MOV     AX,CS
+        CMP     AX,BIOSSEG
+        JE      HWSEGOK
+        PUSH    CS
+        POP     DS
+        MOV     SI,OFFSET IPLMSG
+        JMP     HWBOOTMSG
+HWSEGOK:POP     AX
+        CLD
         CMP     AX,5648H        ;VAHDBOOT marker; BL is the SASI target.
         JNE     HWTD
         MOV     CS:[HDBOOTTARGET],BL
@@ -2717,6 +2726,7 @@ HDSTOP: CLI
         JMP     HDSTOP
 HDBOOTMSG DB    13,10,'SASI boot volume did not mount',13,10,0
 TDBOOTMSG DB    13,10,'2TD boot drive not found',13,10,0
+IPLMSG  DB      13,10,'IPL and IO.SYS do not match',13,10,0
 
 ; J0.1 text-BIOS split. Define the ROM strings for display only; the
 ; DOS input queue and expansion continue to use CONKEYS/CONEDIT.

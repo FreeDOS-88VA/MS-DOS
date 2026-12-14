@@ -46,9 +46,18 @@ TDSREADIPL:MOV  AX,[TDWORK]
         CMP     AL,0
         JE      TDSBLANK
         CMP     AL,0E5H
-        JNE     TDSWARN
+        JNE     TDSOLD
 TDSBLANK:MOV    CX,512
         REPE    SCASB
+        JE      TDSNATIVE
+TDSOLD: PUSH    DS
+        PUSH    ES
+        POP     DS
+        XOR     SI,SI
+        MOV     CX,512
+        CALL    CRC16
+        POP     DS
+        CMP     DX,7E2EH       ;Full va.4 (b208e6d) VATDBOOT sector CRC.
         JE      TDSNATIVE
 TDSWARN:CALL    HCONFSTDIN
         JC      TDSABORT
