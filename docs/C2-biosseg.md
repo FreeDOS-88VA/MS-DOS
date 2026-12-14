@@ -55,7 +55,7 @@ list the off-arena tables separately.
 
 **Step 1:** `make -j2 all check` passed. Cold boot, `VER`, `DIR` and
 `CHKDSK A:` ran on VA and VA2 640 KiB and VA2 256 KiB from 2HD, on VA2
-640/256 KiB from 2TD, and on 640 KiB plain SASI and via the D5 menu.
+640/256 KiB from 2TD, and on 640/256 KiB plain SASI and via the D5 menu.
 `SYS C:` installed/refreshed the 2TD and SASI disks. On non-floppy boots
 the tool disk was inserted after boot to run CHKDSK. Physical
 `10400h–130AFh` matched byte-for-byte at pre-IPL, IO.SYS entry and after
@@ -65,8 +65,8 @@ the smoke workload on every tested path. Free conventional bytes:
 |---|---:|---:|
 | 2HD | 510,384 | 117,168 |
 | 2TD | 499,568 | 116,784 |
-| Plain SASI | 504,912 | — |
-| D5 SASI menu | 503,792 | — |
+| Plain SASI | 504,912 | 122,128 |
+| D5 SASI menu | 503,792 | 121,008 |
 
 These are separate boot fixtures; installed CONFIG.SYS, device count and
 resident device code can affect the numbers.
@@ -94,10 +94,11 @@ the cache in the arena. The no-EMS `/X` fallback and secondary cache
 100 KiB floppy round trips and 2TD and SASI copies matched with `FC /B`
 under the default, each alias, `1000`, and `1120` with seven buffers.
 `DISKCOPY A: B: /V` produced identical 2HD sector data with the default,
-`1000`, and `1120` on stock vaeg. With
-`BUFFERS=1` the floppy round trip was byte-identical, but `FC /B` did not
-return in the allotted frames, even with BIOSAREA omitted. `JFP ROM` and
-`JFP FEP` both converted and echoed `日本` with the default and `1000`.
+`1000`, and `1120` on stock vaeg. A `BUFFERS=1` floppy round trip and
+`FC /B` also passed with BIOSAREA omitted and with `1000` on a batch-file
+rerun; the earlier interactive run did not finish the comparison.
+`JFP ROM` and `JFP FEP` both converted and echoed `日本` with the default
+and `1000`.
 
 A scratch `INT 88h` SetLine/GetLine probe returned the first coordinate
 `(2,3)` under the default and did not return with `1000`. A scratch
