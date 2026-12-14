@@ -763,7 +763,7 @@ TDERRORS DB     12,12,12,2,2,0,4,4,8,6,6,7,8,12,12,12
 
         INCLUDE VATDRAW.INC
 
-; IO.SYS loads at 1000:0. Align for a 1024-byte 2HD sector as well.
+; BIOSSEG:0 is 1 KiB aligned. Align offsets for 1024-byte sectors too.
         DB      ((-($-INIT)) AND 1023) DUP (0)
 TDBUF   DB      1024 DUP (0)
 TDID0   DB      1024 DUP (0)

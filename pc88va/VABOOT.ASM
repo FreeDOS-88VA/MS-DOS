@@ -11,7 +11,7 @@
 ; BPB of the disk (offsets 3-61); the 55AAh signatures sit at 510 and 1022.
 
 BOOTSEG EQU     3000H
-BIOSSEG EQU     1000H
+BIOSSEG EQU     1340H
 ROOTBUF EQU     1000H           ;Root directory buffer (to 5FFFh).
 FATBUF  EQU     6000H           ;FAT buffer (to 0BFFFh).
 FDMODE  EQU     23H             ;INT 80h disk mode: 2HD, 1024-byte sectors.
@@ -182,7 +182,8 @@ READN2: MOV     AX,[LBA]
         CMP     BX,[CNT]
         JBE     READN4
         MOV     BX,[CNT]
-READN4: MOV     [NREAD],BL
+READN4: CALL    DMALIMIT
+        MOV     [NREAD],BL
         INC     DL
         MOV     [SECTOR],DL
         XOR     DX,DX
@@ -236,6 +237,24 @@ DOSNAME DB      'MSDOS   SYS'
         ENDIF
         ORG     510
         DB      55H,0AAH
+
+; Root and FAT reads (DI != 0) stay within the 30000h page.
+; Kernel reads are sector-aligned at ES:0; cap the run at the DMA page end.
+DMALIMIT:
+        OR      DI,DI
+        JNZ     DMADONE
+        PUSH    AX
+        MOV     AX,ES
+        NOT     AX
+        AND     AX,0FFFH
+        MOV     CL,6
+        SHR     AX,CL
+        INC     AX
+        CMP     BX,AX
+        JBE     DMAPOP
+        MOV     BX,AX
+DMAPOP: POP     AX
+DMADONE:RET
 
 FAILMSG DB      13,10,'Non-system disk or disk error. New disk? Press key.',13,10,0
 

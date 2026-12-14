@@ -11,7 +11,7 @@
 ; the MSDOS.SYS segment in DX.  The firmware keeps its work areas below
 ; BIOSSEG, so nothing is placed there.
 
-BIOSSEG EQU     1000H           ;Load segment of IO.SYS.
+BIOSSEG EQU     1340H           ;Load segment of IO.SYS.
 NUNITS  EQU     2               ;Floppy drives A: and B:.
 SECSIZ  EQU     1024            ;2HD: 1024-byte sectors,
 SECTRK  EQU     8               ;  8 sectors per track,
@@ -2785,7 +2785,7 @@ MEMSZ1: MOV     ES,BX
         JNE     MEMSZ9
         CMP     SI,0A55AH
         JNE     MEMSZ9
-        ADD     BX,1000H
+        ADD     BX,1000H         ;64 KiB probe stride, not the load segment.
         CMP     BX,0A000H
         JB      MEMSZ1
 MEMSZ9: MOV     AX,BX

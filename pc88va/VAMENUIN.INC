@@ -86,8 +86,8 @@ D5ARGNUM:
 D5ARGOK:CLC
         RET
 
-; Preserve D4 recognition of blank and old IPLs; a D5 installation
-; ignores block 1, so its final publication need only write block 0.
+; Preserve recognition of blank and old IPLs. A D5 installation ignores
+; block 1; publish the DOS loader blocks before enabling block 0.
 D5TYPE: PUSH    AX
         MOV     ES,[WORKSEG]
         MOV     SI,OFFSET HDBOOTCODE
@@ -119,12 +119,11 @@ D5TOLD: ; Released D4 and D5 IPLs (our own code only).
         CALL    CRC16
         POP     DS
         POP     AX
-        CMP     BX,1A57H       ;D4: keep its IPL on DOS refresh.
+        CMP     BX,1A57H       ;Released D4 loader still loads at 1000h.
         JNE     D5TV0
         CMP     DX,0A31AH
         JNE     D5TRET
-        MOV     AL,2
-        RET
+        JMP     SHORT D5TOLDPLAIN
 D5TV0:  CMP     BX,0D7F5H      ;Original D5 and fix 1 share the stage ABI.
         JE      D5TOLDMENU
         CMP     BX,2492H       ;Released D5 with startup pairs.
@@ -132,15 +131,23 @@ D5TV0:  CMP     BX,0D7F5H      ;Original D5 and fix 1 share the stage ABI.
         CMP     BX,20A7H       ;Pre-D6 make build on release/msdos-va.
         JE      D5TOLDMENU
         CMP     BX,5434H
+        JE      D5TOLDMENU
+        CMP     BX,57DBH       ;va.4 lineage, before the load segment change.
         JNE     D5TRET
 D5TOLDMENU:CMP  DX,2F41H
+        JE      D5TOLDFLAG
+        CMP     DX,HDSTAGECRC  ;Retry after publishing the new DOS loader.
         JNE     D5TRET
-        MOV     AL,2
+D5TOLDFLAG:
         CMP     BYTE PTR ES:[255],0
-        JE      D5TRET
+        JE      D5TOLDPLAIN
         CMP     BYTE PTR ES:[255],1
         JNE     D5TRET
         MOV     AL,3
+        MOV     [D5UPGRADE],1
+        RET
+D5TOLDPLAIN:
+        MOV     AL,2
         MOV     [D5UPGRADE],1
         RET
 
@@ -620,7 +627,10 @@ D5COMMIT:
         CMP     [D5PRESENT],0
         JNE     D5KEEPMENU
         CMP     [D5IPL],2
-        JE      D5PARKOK       ;Already bootable; keep the DOS loader.
+        JNE     D5PLAINIPL
+        CMP     [D5UPGRADE],0
+        JE      D5PARKOK       ;Already has a compatible DOS loader.
+D5PLAINIPL:
         CALL    HIPLWRITE
         D5CF    D5IOERR
         RET
@@ -734,8 +744,7 @@ D5CAPFINISH:
         MOV     BYTE PTR ES:[ST_NEXT],0
         CALL    SAVE
         D5CF    D5IOERR
-; D5 IPL revisions differ only in block 0. Until the new stage and
-; its directory size are published, a previous D5 IPL falls back to DOS.
+; Publish the new menu file before the compatible loader and menu IPL.
 D5NEWSTAGE:
         CALL    D5STAGEFILE
         D5CF    D5IOERR
@@ -787,8 +796,6 @@ D5PUBLISH:
         REP     MOVSW
         MOV     BYTE PTR ES:[255],1
         XOR     AX,AX
-        CMP     [D5UPGRADE],0
-        JNE     D5PUBLISH0
         MOV     BX,2
         MOV     BP,512
         CALL    WRITEBLOCK
@@ -797,7 +804,7 @@ D5PUBLISH:
         ADD     BP,256
         CALL    WRITEBLOCK
         D5CF    D5IOERR
-D5PUBLISH0:XOR  BX,BX
+        XOR     BX,BX
         XOR     BP,BP
         CALL    WRITEBLOCK
         D5CF    D5IOERR
