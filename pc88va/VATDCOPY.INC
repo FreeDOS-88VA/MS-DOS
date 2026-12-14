@@ -320,7 +320,7 @@ TDCLRET:RET
 ; Slots have no inter-track padding except when stepping over a DMA page.
 TDSLOT: MOV     DX,AX
         AND     DX,0FFFH
-        CMP     DX,1000H-TDPARAS
+        CMP     DX,1000H-TDPARAS ;1000h paragraphs per DMA page.
         JBE     TDSLRET
         ADD     AX,0FFFH
         AND     AX,0F000H

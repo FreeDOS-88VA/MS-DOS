@@ -370,7 +370,7 @@ HDTRANSFER:
         MOV     AL,BL
         RET
 
-; Align to a physical block; CS:0 is aligned (BIOSSEG=1000h).
+; Align to a physical block; BIOSSEG:0 is already 1 KiB aligned.
         DB      ((-($-INIT)) AND 255) DUP (0)
 HDBUF   DB      256 DUP (0)
 HDARRAY DW      HDBPBS,HDBPBS+HDSIZE

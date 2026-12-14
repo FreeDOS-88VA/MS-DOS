@@ -148,6 +148,7 @@ Cannot update resident user dictionary.	常駐ユーザー辞書を更新でき�
 Share: Internal error	SHARE: 内部エラー
 @v4.0/pc88va/VAIO.ASM
 SASI boot volume did not mount	SASI 起動ボリュームをマウントできませんでした
+IPL and IO.SYS do not match	IPL と IO.SYS が一致しません
 @v4.0/pc88va/VASPEED.ASM
 Usage: SPEED baud (AUX/COM1, 8N1)	使い方: SPEED baud (AUX/COM1, 8N1)
 Baud: 75 150 300 600 1200 2400 4800 9600 19200	通信速度: 75 150 300 600 1200 2400 4800 9600 19200

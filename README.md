@@ -18,6 +18,21 @@ tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
 For the SASI boot menu, PC-Engine capture procedure, and current test limits,
 see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
+`CONFIG.SYS` can set `BIOSAREA=` to a hexadecimal segment from `1000` to
+`1340`. The default (`1340`, `DEFAULT`, or `NEC`) preserves the ROM's
+whole work area. Lower values let DOS use the RAM from that segment up
+to `1340:0`, exclusive. SYSINIT allocates disk buffers from the bottom
+of that area, then the SFT, FCBS and CDS as space permits. ROM services
+that write there can overwrite cached sectors or file tables and damage
+files: editor init (`INT 94h`) writes at `10408h`, VA2 printer expansion
+(`INT 98h`) uses `112B4h–113E1h`, and extended graphics (`INT 87h`)
+uses `11400h` to about `130ABh`.
+
+`1120` preserves the ROM hook and default tables (`10400h–111E3h`), but
+not the VA2 printer-expansion state. `1140` preserves both and gives the
+graphics work area to DOS. Leave the default if you need all the ROM
+services. See [C2 — BIOS work area](docs/C2-biosseg.md).
+
 # License
 
 The MS-DOS sources and PC-88VA port code are [MIT-licensed](LICENSE).

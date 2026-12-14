@@ -4,6 +4,8 @@
 ; target 0. The remaining two blocks are ours to load. Logical sectors
 ; are 1 KiB and start at physical block 0; FAT 1 starts at block 4.
 
+BIOSSEG EQU     1340H
+
 CODE    SEGMENT BYTE PUBLIC 'CODE'
         ASSUME CS:CODE,DS:CODE
         ORG     0
@@ -69,8 +71,8 @@ READSEC:MOV     CX,AX
         POP     AX
         RET
 
-; The D5 upgrade writes only block 0. Keep stage-2 call targets and
-; offsets fixed by replacing the old 40-byte diagnostic in place.
+; Keep stage-2 call targets and offsets fixed for D5 menu IPL upgrades.
+; Replace the old 40-byte diagnostic in place.
 MSG     DB      'SASI: Insert system disk and reset.',13,10,0
         DB      2 DUP (0)
         IF      ($-MSG) NE 40
@@ -161,7 +163,7 @@ FATLOOP:CALL    READSEC
         JE      DOSBOOT
         CALL    TRYMENU
 DOSBOOT:MOV     [LOADSIZE],0
-        MOV     [LOADSEG],1000H
+        MOV     [LOADSEG],BIOSSEG
         MOV     SI,OFFSET IONAME
         CALL    LOADFILE
         JC      BADGEOM
@@ -173,7 +175,7 @@ DOSBOOT:MOV     [LOADSIZE],0
         MOV     AX,5648H         ;VAIO SASI boot marker; BL = target.
         XOR     BX,BX
         DB      0EAH
-        DW      0,1000H
+        DW      0,BIOSSEG
 BADGEOM:JMP     FAIL
 
 LOADFILE:

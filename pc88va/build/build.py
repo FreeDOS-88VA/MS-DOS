@@ -22,7 +22,7 @@ import sys
 
 from project import EMU, HERE, HOSTDRV, LOCK, ROOT, digest, identity, release_identity, stage_sources, verify_tools
 
-BIOSSEG = 0x1000
+BIOSSEG = 0x1340
 SECTOR = 1024
 TOTAL = 1280
 SPT, HEADS = 8, 2
@@ -309,7 +309,9 @@ def main():
     hdboot = mz_image(expect(va / 'VAHDBOOT.EXE'))
     if len(hdboot) != 1024:
         raise SystemExit('VAHDBOOT must occupy four SASI blocks')
-    (va / 'VAHDBOOT.INC').write_bytes(boot_include(hdboot, 'HDBOOTCODE'))
+    (va / 'VAHDBOOT.INC').write_bytes(
+        boot_include(hdboot, 'HDBOOTCODE') +
+        f'HDSTAGECRC EQU 0{boot_menu_crc(hdboot[512:]):04X}H\r\n'.encode('ascii'))
     (va / 'VAHDSIG.INC').write_bytes(boot_include(hdboot[:12], 'HDSIG'))
     dos.run(va, va / 'MASM.EXE', 'VABOOT;')
     dos.run(va, va / 'LINK.EXE', 'VABOOT,VABOOT.EXE;')
@@ -333,6 +335,12 @@ def main():
     dos.run(va, va / 'LINK.EXE', 'VADCOPY,VADCOPY.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VASPEED,VASPEED.EXE;')
     iosys = mz_image(expect(va / 'IO.EXE'), base=BIOSSEG)
+    # Floppy and SASI round both files to 1 KiB; native 2TD uses 512 B.
+    # Keep even the larger extent below the IPL and its stack/buffers.
+    load_end = BIOSSEG * 16 + sum((len(data) + 1023) & ~1023
+                                  for data in (iosys, msdos_sys))
+    if load_end > 0x30000:
+        raise SystemExit('Boot-loaded kernel overlaps the IPL at 3000:0')
     built['FORMAT.COM'] = mz_image(expect(va / 'VAFORMAT.EXE'), origin=0x100)
     built['SYS.COM'] = mz_image(expect(va / 'VASYS.EXE'), origin=0x100)
     built['JFP.COM'] = mz_image(expect(va / 'VAJFP.EXE'), origin=0x100)

@@ -8,10 +8,11 @@
 ; VAIO - SYSINIT1 - SYSCONF - SYSINIT2 - SYSIMES.
 ;
 ; VABOOT loads IO.SYS at BIOSSEG:0 with MSDOS.SYS following it and passes
-; the MSDOS.SYS segment in DX.  The firmware keeps its work areas below
-; BIOSSEG, so nothing is placed there.
+; the MSDOS.SYS segment in DX. Keep the firmware work area intact until
+; SYSINIT has read CONFIG.SYS.
 
-BIOSSEG EQU     1000H           ;Load segment of IO.SYS.
+BIOSSEG EQU     1340H           ;Load segment of IO.SYS.
+BIOSLOW EQU     1000H           ;Start of optional BIOSAREA allocations.
 NUNITS  EQU     2               ;Floppy drives A: and B:.
 SECSIZ  EQU     1024            ;2HD: 1024-byte sectors,
 SECTRK  EQU     8               ;  8 sectors per track,
@@ -27,6 +28,7 @@ SYSINITSEG SEGMENT PUBLIC 'SYSTEM_INIT'
         EXTRN   SYSINIT:FAR
         EXTRN   CURRENT_DOS_LOCATION:WORD
         EXTRN   FINAL_DOS_LOCATION:WORD
+        EXTRN   VA_AREA_LOW:WORD,VA_AREA_TOP:WORD,VA_AREA_NEXT:WORD
         EXTRN   DEVICE_LIST:DWORD
         EXTRN   MEMORY_SIZE:WORD
         EXTRN   DEFAULT_DRIVE:BYTE
@@ -2631,7 +2633,16 @@ RESEND  LABEL   BYTE            ;End of resident BIOS without SASI.
 ; Entered from VABOOT with DX = MSDOS.SYS segment.  Keep the boot stack:
 ; SYSINIT moves MSDOS.SYS over this initialization code while it still
 ; uses the stack it inherits, so that stack must lie outside IO.SYS.
-HWINIT: CLD
+HWINIT: PUSH    AX              ;Keep the boot marker on a matching IPL.
+        MOV     AX,CS
+        CMP     AX,BIOSSEG
+        JE      HWSEGOK
+        PUSH    CS
+        POP     DS
+        MOV     SI,OFFSET IPLMSG
+        JMP     HWBOOTMSG
+HWSEGOK:POP     AX
+        CLD
         CMP     AX,5648H        ;VAHDBOOT marker; BL is the SASI target.
         JNE     HWTD
         MOV     CS:[HDBOOTTARGET],BL
@@ -2695,6 +2706,9 @@ HWSIZE: ADD     AX,15
         ASSUME  DS:SYSINITSEG
         MOV     [CURRENT_DOS_LOCATION],BP
         MOV     [FINAL_DOS_LOCATION],DX
+        MOV     [VA_AREA_LOW],BIOSLOW
+        MOV     [VA_AREA_TOP],BIOSSEG
+        MOV     [VA_AREA_NEXT],BIOSSEG
         MOV     [MEMORY_SIZE],CX
         MOV     WORD PTR [DEVICE_LIST],OFFSET DEVSTART
         MOV     WORD PTR [DEVICE_LIST+2],CS
@@ -2712,6 +2726,7 @@ HDSTOP: CLI
         JMP     HDSTOP
 HDBOOTMSG DB    13,10,'SASI boot volume did not mount',13,10,0
 TDBOOTMSG DB    13,10,'2TD boot drive not found',13,10,0
+IPLMSG  DB      13,10,'IPL and IO.SYS do not match',13,10,0
 
 ; J0.1 text-BIOS split. Define the ROM strings for display only; the
 ; DOS input queue and expansion continue to use CONKEYS/CONEDIT.
@@ -2785,7 +2800,7 @@ MEMSZ1: MOV     ES,BX
         JNE     MEMSZ9
         CMP     SI,0A55AH
         JNE     MEMSZ9
-        ADD     BX,1000H
+        ADD     BX,1000H         ;64 KiB probe stride, not the load segment.
         CMP     BX,0A000H
         JB      MEMSZ1
 MEMSZ9: MOV     AX,BX

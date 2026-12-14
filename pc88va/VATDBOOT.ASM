@@ -2,7 +2,8 @@
 ; SPDX-License-Identifier: MIT
 ; BD0 native FAT12: FAT at LBA 1, root at 15, data at 76.
 ; Both kernel files may be fragmented, with exact size/chain agreement.
-; Load at 1000:0, aligning MSDOS.SYS to the next 512-byte boundary.
+; Align MSDOS.SYS to the next 512-byte boundary.
+BIOSSEG EQU     1340H
 FATBUF  EQU     1000H
 
         .186
@@ -51,7 +52,7 @@ RETRY:  PUSH    CS
         JNE     FAIL
         CMP     BYTE PTR DS:[FATBUF+2],0FFH
         JNE     FAIL
-        MOV     AX,1000H
+        MOV     AX,BIOSSEG
         MOV     [DEST],AX
         MOV     SI,OFFSET IONAME
         CALL    FILE
@@ -62,7 +63,7 @@ RETRY:  PUSH    CS
         MOV     AX,5654H
         XOR     BX,BX
         DB      0EAH
-        DW      0,1000H
+        DW      0,BIOSSEG
 
 FAIL:   MOV     SI,OFFSET NONSYS
         CALL    PRINT
