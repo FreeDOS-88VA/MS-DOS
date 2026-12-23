@@ -575,7 +575,7 @@ review was stopped by its provider's filter): no blockers; the review's
 documentation fixes, recognition of the va.4 2TD IPL by `SYS`, and an IPL
 mismatch message are in `d30e928`. Physical-hardware boot not yet run.
 
-### C4 — Select main RAM before sizing memory
+### C4 — Select main RAM before sizing memory (accepted 2026-12-23)
 
 `MEMSIZE` selects RAM bank 0 at `1D0h` and `0ECh` before its first
 probe. The in-tree DOS boot paths do not use the bank window for
@@ -586,6 +586,10 @@ fell from the incorrect 514,560 to 383,488 bytes, matching BMS off.
 On VA2 640 KiB it matched BMS off at 514,560 bytes, and the bank 1
 marker survived. With BMS off, VA 640 KiB and VA2 256 KiB stayed at
 514,560 and 121,344 bytes respectively. No physical hardware tested.
+
+Accepted 2026-12-23 after an adversarial pi review (no blockers; it
+reproduced the failure independently and confirmed that removing the
+matching `OUT` brings it back). The README nit on `0ECh` is fixed.
 
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
