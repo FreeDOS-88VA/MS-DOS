@@ -33,10 +33,11 @@ not the VA2 printer-expansion state. `1140` preserves both and gives the
 graphics work area to DOS. Leave the default if you need all the ROM
 services. See [C2 — BIOS work area](docs/C2-biosseg.md).
 
-At boot, IO.SYS selects bank 0 at both the native (`1D0h`) and
-PC-9801-compatible (`0ECh`) RAM bank control ports before measuring
-conventional memory. This makes DOS count only main RAM in the
-`80000h–9FFFFh` window, not expansion RAM left mapped there.
+At boot, before measuring conventional memory, IO.SYS writes zero to
+the PC-88VA RAM bank control port `1D0h` and to `0ECh`, which selects
+bank 0 on PC-9801-style bank memory boards configured for that port.
+DOS then counts only main RAM in the `80000h–9FFFFh` window, not
+expansion RAM left mapped there.
 
 # License
 
