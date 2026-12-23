@@ -2788,6 +2788,16 @@ INITAUX:
 ; Measure writable conventional memory in 64 KB steps above IO.SYS.
 ; Each probed word is restored; backup memory settings are not used.
 MEMSIZE:
+        ; Select main RAM in the bank window before probing it
+        ; (PC-88VA technical manual sections 3.2.1 and 3.3).
+        PUSHF
+        CLI
+        XOR     AL,AL
+        MOV     DX,01D0H        ;Native VA bank control port.
+        OUT     DX,AL
+        MOV     DX,00ECH        ;PC-9801-compatible bank boards.
+        OUT     DX,AL
+        POPF
         MOV     BX,2000H
 MEMSZ1: MOV     ES,BX
         MOV     AX,ES:[0]

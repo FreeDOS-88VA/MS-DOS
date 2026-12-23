@@ -575,6 +575,18 @@ review was stopped by its provider's filter): no blockers; the review's
 documentation fixes, recognition of the va.4 2TD IPL by `SYS`, and an IPL
 mismatch message are in `d30e928`. Physical-hardware boot not yet run.
 
+### C4 — Select main RAM before sizing memory
+
+`MEMSIZE` selects RAM bank 0 at `1D0h` and `0ECh` before its first
+probe. The in-tree DOS boot paths do not use the bank window for
+loads or work buffers, so the IPLs and D5 menu are unchanged.
+Gate passed: `make -j2 all check` and vaeg 2HD boots with bank 1
+preselected at either port. On VA 512 KiB, `CHKDSK A:` free memory
+fell from the incorrect 514,560 to 383,488 bytes, matching BMS off.
+On VA2 640 KiB it matched BMS off at 514,560 bytes, and the bank 1
+marker survived. With BMS off, VA 640 KiB and VA2 256 KiB stayed at
+514,560 and 121,344 bytes respectively. No physical hardware tested.
+
 ## Devices (later)
 - AUX on the communication BIOS (INT 8Ah), PRN on the printer BIOS.
 - A1 accepted 2026-11-23 (`docs/A1-aux-prn.md`, vaeg M163 = vaeg PR #86,
