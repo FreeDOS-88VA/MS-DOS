@@ -208,6 +208,9 @@ exec_check_2:
 ;File Type Checking
 
 	MOV	exec_fh,AX
+	; Device errors reach exec_bomb before we own any blocks.
+	MOV	exec_load_block,0
+	MOV	exec_environ,0
 	MOV	BX,AX
 	XOR	AL,AL
 	invoke	$IOCTL
@@ -223,9 +226,6 @@ BadEnv:
 	JMP	exec_bomb
 
 exec_check_environ:
-	MOV	exec_load_block,0
-	MOV	exec_environ,0
-
 	TEST	BYTE PTR exec_func,exec_func_overlay	; overlays... no environment
 	JNZ	exec_read_header
 	LDS	SI,exec_blk		; get block
@@ -233,8 +233,7 @@ exec_check_environ:
 	OR	AX,AX
 	JNZ	exec_scan_env
 	MOV	DS,CurrentPDB
-	MOV	AX,DS:[PDB_environ]
-	MOV	exec_environ,AX
+	MOV	AX,DS:[PDB_environ]	; borrowed until child copy allocated
 	OR	AX,AX
 	JZ	exec_read_header
 
@@ -247,7 +246,7 @@ exec_scan_env:
 exec_get_environ_len:
 	REPNZ	SCASB			; find that nul byte
 	JNZ	BadEnv
-	DEC	CX			; Dec CX for the next nul byte test
+	SUB	CX,1			; set carry if no room for second nul
 	JB	BadEnv			; gone beyond the end of the environment
 	SCASB				; is there another nul byte?
 	JNZ	exec_get_environ_len	; no, scan some more
@@ -313,9 +312,13 @@ exec_com_filej:
 ;
 exec_save_start:
 	MOV	AX,exec_pages		; get 512-byte pages
-	MOV	CL,5			; convert to paragraphs
-	SHL	AX,CL
-	SUB	AX,exec_par_dir 	; AX = size in paragraphs
+	MOV	CX,32			; paragraphs per page
+	MUL	CX			; keep high word until header removed
+	SUB	AX,exec_par_dir
+	SBB	DX,0
+	JC	exec_bad_file		; header exceeds declared pages
+	OR	DX,DX
+	JNZ	exec_no_mem
 	MOV	exec_res_len_para,AX
 
 ;
@@ -331,11 +334,7 @@ exec_save_start:
 	MOV	exec_dma,AX
 	MOV	AX,ES:[DI].exec3_reloc_fac
 	MOV	exec_rel_fac,AX
-IF DEBUG
 	JMP	exec_find_res
-ELSE
-	JMP	SHORT exec_find_res
-ENDIF
 
 exec_no_mem:
 	MOV	AL,error_not_enough_memory
@@ -356,26 +355,36 @@ exec_bomb:
 
 exec_allocate:
 	DOSAssume   CS,<DS>,"EXEC/exec_allocate"
+	ADD	AX,10h			; room for PSP
+	JC	exec_no_mem
+	TEST	exec_load_high,-1
+	JNZ	exec_min_ready
+	ADD	AX,exec_min_BSS
+	JC	exec_no_mem
+exec_min_ready:
+	CMP	AX,11h			; at least one paragraph after PSP
+	JAE	exec_query_size
+	MOV	AX,11h
+exec_query_size:
 	PUSH	AX
-	MOV	BX,0FFFFh		; see how much room in arena
+	MOV	BX,0FFFFh
 	PUSH	DS
-	invoke	$ALLOC			; should have carry set and BX has max
+	invoke	$ALLOC			; BX = largest available block
 	POP	DS
 	POP	AX
-	ADD	AX,10h			; room for header
-	CMP	BX,11h			; enough room for a header
-	JB	exec_no_mem
-	CMP	AX,BX			; is there enough for bare image?
+	CMP	AX,BX
 	JA	exec_no_mem
-	TEST	exec_load_high,-1	; if load high, use max
-	JNZ	exec_BX_max		; use max
-	ADD	AX,exec_min_BSS 	; go for min allocation
-	JC	exec_no_mem		; oops! carry
-	CMP	AX,BX			; enough space?
-	JA	exec_no_mem		; nope...
-	SUB	AX,exec_min_BSS
+	TEST	exec_load_high,-1
+	JNZ	exec_BX_max
+	MOV	CX,AX			; remember minimum if max < min
+	MOV	AX,exec_res_len_para
+	ADD	AX,10h
 	ADD	AX,exec_max_BSS 	; go for the MAX
 	JC	exec_BX_max
+	CMP	AX,CX
+	JAE	exec_check_max
+	MOV	AX,CX
+exec_check_max:
 	CMP	AX,BX
 	JBE	exec_got_block
 
@@ -540,9 +549,6 @@ exec_get_addr:
 exec_set_PDBJ:
 	JMP	exec_set_PDB
 
-exec_no_memj:
-	JMP	exec_no_mem
-
 ;
 ; we have a .COM file.	First, determine if we are merely loading an overlay.
 ;
@@ -559,14 +565,33 @@ exec_com_file:
 ; CS=DS=ES=SS=PDB pointer, IP=100, SP=max size of block.
 ;
 exec_alloc_com_file:
+	MOV	BX,exec_fh
+	invoke	SFFromHandle
+	JNC	exec_com_size
+	JMP	exec_bomb
+exec_no_memj:
+	JMP	exec_no_mem
+exec_com_size:
+	CMP	WORD PTR ES:[DI].sf_size+2,0
+	JNE	exec_no_memj
+	MOV	AX,WORD PTR ES:[DI].sf_size
+	CMP	AX,0FEFEh		; 64K less PSP and initial stack word
+	JA	exec_no_memj
+	ADD	AX,11h			; stack word plus paragraph rounding
+	MOV	CL,4
+	SHR	AX,CL
+	ADD	AX,10h			; PSP
+	PUSH	AX
 	MOV	BX,0FFFFh
-	invoke	$ALLOC			; largest piece available as error
-	OR	BX,BX
-	JZ	exec_no_memj
+	invoke	$ALLOC			; BX = largest available block
+	POP	AX
+	CMP	BX,AX
+	JB	exec_no_memj
 	MOV	exec_size,BX		; save size of allocation block
 	PUSH	BX
-	invoke	$ALLOC			; largest piece available as error
-	POP	BX			; get size of block...
+	invoke	$ALLOC			; allocate the largest block
+	POP	BX
+	JC	exec_no_memj
 	MOV	exec_load_block,AX
 	ADD	AX,10h			; increment for header
 	MOV	exec_dma,AX
@@ -577,7 +602,7 @@ exec_alloc_com_file:
 	MOV	CL,4
 	SHL	AX,CL
 exec_read_com:
-	SUB	AX,100h 		; remember size of psp
+	SUB	AX,101h 		; probe one byte past usable image
 exec_read_block:
 	PUSH	AX			; save number to read
 	MOV	BX,exec_fh		; of com file
@@ -603,9 +628,9 @@ OkRead:
 	MOV	exec_init_CS,AX
 	MOV	exec_init_IP,100h	; initial IP is 100
 ;
-; SI is at most FF00h.	Add FE to account for PSP - word of 0 on stack.
+; SI includes one probe byte. Add PSP less one to get stack offset.
 ;
-	ADD	SI,0FEh 		; make room for stack
+	ADD	SI,0FFh 		; make room for stack
 	MOV	exec_init_SP,SI 	; max value for read is also SP!
 	MOV	exec_init_SS,AX
 	MOV	DS,AX
