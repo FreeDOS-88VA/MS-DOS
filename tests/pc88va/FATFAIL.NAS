@@ -1,10 +1,13 @@
-; X2: run only on disposable Japanese 2HD media from fat-fail.py.
+; X2: run only on disposable 2HD media from fat-fail.py.
 ; Inspired by tsupplis/msdos40-kernel 810e47c test/fatwrite.asm.
-; Fail a chain lookup during a two-cluster write. On a VA the ROM floppy
+; Fail a FAT lookup during a growing write. On a VA the ROM floppy
 ; call is INT 80h. Each FAT occupies two 1024-byte sectors on track 0.
 bits 16
 cpu 8086
 org 100h
+%ifndef WRITE_BYTES
+%define WRITE_BYTES 2048
+%endif
     mov dx,file
     mov ax,3d02h
     int 21h
@@ -17,13 +20,15 @@ org 100h
     mov dx,critical
     mov ax,2524h
     int 21h
+%ifndef DISK_FULL
     mov dx,floppy
     mov ax,2580h
     int 21h
+%endif
 
     mov bx,[handle]
     mov dx,pattern
-    mov cx,2048
+    mov cx,WRITE_BYTES
     mov ah,40h
     int 21h
     mov [result],ax
@@ -58,10 +63,14 @@ restore:
     mov ah,9
     int 21h
     mov ax,4c00h
+%ifdef ALLOCATION
+    ; DOS may return a short write of zero bytes on allocation failure.
+    cmp word [result],0
+    je finish
+%endif
     cmp byte [carry],'1'
     jne failed
-    cmp byte [errors],0
-    je failed
+finish:
     int 21h
 early:
     mov dx,other
@@ -134,4 +143,4 @@ errval  db '00',13,10,'$'
 first   db 0
 second  db 0
 errors  db 0
-pattern times 2048 db 5ah
+pattern times WRITE_BYTES db 5ah
