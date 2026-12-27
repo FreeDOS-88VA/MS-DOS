@@ -49,5 +49,14 @@
 :def 49 "Program",0
 :def 50 "Environment",0
 :def 51 "Data",0
+:def 52 "Conventional memory by module",CR,LF,"Name              Bytes",CR,LF,"------------ ----------",CR,LF
+:def 53 "SYSTEM",0
+:def 54 "Free",0
+:def 55 "Total",0
+:def 56 "MEM: Insufficient memory for classification.",CR,LF
+:def 57 "MEM: Invalid DOS memory chain.",CR,LF
+:def 58 "MEM [/C | /DEBUG | /PROGRAM]",CR,LF,"/C /CLASSIFY  Modules",CR,LF,"/D /DEBUG /PROGRAM  Details",CR,LF
+:def 59 "MEM: Invalid switch.",CR,LF
+:def 60 "MEM: Invalid parameter.",CR,LF
 
 :end
