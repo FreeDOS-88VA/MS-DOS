@@ -551,7 +551,9 @@ on the same VA configuration before and after the change.
 - [X2c](X2/exec-memory.md) checks EXEC memory limits and preserves
   the parent's environment on failure. Both languages passed 16
   cases on VA and VA2. The Japanese kernel grows by another 64 bytes.
-  Relocation reads are reviewed separately.
+- [X2d](X2/exec-reads.md) rejects short MZ relocation batches and
+  skips zero entries. VA and VA2 passed 29 EXEC cases per language.
+  The Japanese kernel adds 32 bytes, bringing X2 to 160 bytes total.
 - X3 evaluates external commands individually, including Shift-JIS paths.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
