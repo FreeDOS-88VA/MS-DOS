@@ -37,6 +37,9 @@ bash pc88va/build/release.sh 4.0.1-20261227
 (cd build/release && sha256sum -c SHA256SUMS)
 ```
 
+The release script includes the tag in the disk and XZ filenames.
+The regular `make` outputs in `out/` keep their unversioned names.
+
 A failed run keeps the previous successful files in `build/release/`.
 Use them only after the script exits successfully.
 
@@ -63,8 +66,8 @@ source archive, rebuilds using bundled emu2 with Git transports disabled,
 and compares the resulting D88 byte for byte. The draft job downloads
 the verified artifact, rechecks the manifest and attaches these files:
 
-- `msdos4-pc88va-2hd.d88`
-- `msdos4-pc88va-2hd.d88.xz`
+- `msdos4-pc88va-2hd-4.0.1-20261227.d88`
+- `msdos4-pc88va-2hd-4.0.1-20261227.d88.xz`
 - `msdos4-va-4.0.1-20261227-src.tar.xz`
 - `SHA256SUMS` covering the three files above
 

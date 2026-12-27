@@ -356,6 +356,10 @@ as on NEC 3.3D (built-in GRPH codes 80h–9Fh, E0h–F7h from physical keys; FFx
 
 ## Release identity
 
+R5 includes the release tag in the D88 and XZ filenames. The gate
+compares the staged disk with an offline rebuild and checks the
+manifest and the four filenames passed to GitHub Releases.
+
 R4 moves PC-88VA integration to the default branch `main`, retires
 `release/msdos-va` and preserves the original Microsoft snapshot
 `2d04cacc5322951f187bb17e017c12920ac8ebe2` on `upstream/microsoft`.
