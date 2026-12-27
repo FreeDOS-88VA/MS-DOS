@@ -392,20 +392,12 @@ DoFCB:
 	add	bx,7			; yes, advance past it
 	mov	al,[bx] 		; get read drive byte
 DoMapDrive:
-	or	al,al			; default drive?
-;	$IF	Z			;YES
-	JNZ $$IF1
-	    mov     al,default_drive	; get default drive
-;
-; DS:BX points to the drive byte being munged.	AL is the old value.  Save
-; it away.
-;
-;	$ENDIF				;AC000;
-$$IF1:
-					;SaveFCB:
-	call	EnterAssign		; NS-Enter Assign's critical section
-
-	mov	drive_save,al		; NS-save the drive assignment
+	call	EnterAssign
+	mov	drive_save,al		; restore the caller's original FCB byte
+	or	al,al
+	jnz	fcb_map_drive
+	mov	al,default_drive	; resolve the default only for this call
+fcb_map_drive:
 	call	mapdrv1 		; NS-now let's map it to the
 
 	mov	[bx],al 		; NS-numeric drive associated in
@@ -1088,13 +1080,6 @@ page
 ;    *	.ENDIF				     *
 ;    *	   Continue			     *
 ;    *					     *
-;    *	   Establish address of the	     *
-;    *	   PDB environment		     *
-;    *	   (Process Data Block )	     *
-;    *	   .IF NO SPACE free de-allocate (49)*
-;    *	       memory  at the environment    *
-;    *	       address			     *
-;    *	   .ENDIF			     *
 ;    *****************************************
 ;*******************************************************************************
 
@@ -1168,21 +1153,8 @@ page
 ;    ******************************************
 ;************************************* CNS ************************************
 					;OKDOS:
-	mov	ax,ds:[pdb_environ]	;get your Process Data Block Address
-	or	ax,ax			;check to see if space available
-;	$IF	NZ			;AC000;
-	JZ $$IF43
-					;    jz    nofree
-	    push    es			; save code segment value
-	    mov     es,ax		; de-allocate memory
-	    mov     ah,dealloc		;(49H)
-	    int     DOS_CALL
-
-	    pop     es			;restore code segment value
-
-;	$ENDIF				;ACx00;
-$$IF43:
-					;nofree:
+	; DOS frees the environment on transient exit. Only a first
+	; install needs to release it before staying resident.
 
 	push	es			;an000; save es
 	mov	ah,Get_In_Vars		;(52H)
@@ -1349,6 +1321,7 @@ page
 $$IF58:
 
 	    call    REPORT_STATUS	;AN000;
+	    xor     al,al		; success
 	    call    EXIT_PROG		;AN000;
 
 ;	$ENDIF
@@ -1385,6 +1358,7 @@ page
 	MOV	AH,Set_Default_Drive	;(0EH)
 	INT	DOS_CALL
 
+	xor	al,al			; success
 	call	EXIT_PROG		;go_home:
 
 	INT	PGM_TERM		;(20H) Exit SHOULD not return, but be safe
@@ -1454,6 +1428,8 @@ $$IF63:
 	    mov     PARMS_AVAIL,'y'		;AN000; and report that a valid parameter
 	    mov     byte ptr SW_Syn1,20h	;an000; remove switch from list
 	    mov     byte ptr SW_Syn2,20h	;an000; remove switch from list
+	    test    STRING_CTR,1	; keep the start of an unpaired drive
+	    jnz     $$IF65
 	    mov     Parm_Ptr1,si		;an002; dms;ptr to 1st. parm
 ;	$ENDIF					;AN000; was on the command line
 $$IF65:
@@ -1620,15 +1596,31 @@ PARSE_ERR	proc	near		;an000; dms;report an error
 
 	push	ax			;an000;save ax
 	mov	byte ptr ds:[si],0	;an002;null terminate string
-	mov	dx,Parm_Ptr1		;an002;move ptr to sublist
-	mov	Parse_Sub_Off,dx	;an002;
+	mov	bx,Parm_Ptr1
+skip_parm_space:
+	cmp	byte ptr [bx],' '	; skip leading command-tail whitespace
+	je	next_parm_char
+	cmp	byte ptr [bx],9
+	jne	parm_start
+next_parm_char:
+	inc	bx
+	jmp	short skip_parm_space
+parm_start:
+	mov	Parse_Sub_Off,bx
 	mov	Parse_Sub_Seg,ds	;an002;
 
-	mov	bx,STDERR		;an000;print to standard out
-	mov	cx,1			;an002;1 replaceable parm
-	mov	si,offset Parse_Sublist ;an002;sublist for replaceable parm
-	mov	dl,NO_INPUT		;AN000;no input to message retriever
-	mov	dh,PARSE_ERR_CLASS	;AN000;display parse errors
+	push	ds			; drvchk may have left ES pointing at the CDS
+	pop	es
+	mov	bx,STDERR
+	mov	cx,1
+	mov	si,offset Parse_Sublist
+	mov	byte ptr [si+6],PC_ID_1	; utility messages use %1
+	cmp	ax,PARSE03		; switch not in list?
+	je	assign_diagnostic	; same number as utility message 3
+	mov	ax,4			; invalid parameter
+assign_diagnostic:
+	mov	dl,NO_INPUT
+	mov	dh,UTILITY_MSG_CLASS
 	call	SYSDISPMSG		;AN000;display error
 
 	pop	ax			;AN000;restore errcode
@@ -1645,10 +1637,17 @@ Release_Environment	proc	near						;an001; dms;
 	mov	ah,Get_PSP		; get the PSP segment			;an001; dms;
 	int	21h			; invoke INT 21h			;an001; dms;
 	mov	es,bx			; BX contains PSP segment - put in ES	;an001; dms;
-	mov	bx,word ptr es:[PSP_Env]; get segment of environmental vector	;an001; dms;
-	mov	es,bx			; place segment in ES for Free Memory	;an001; dms;
-	mov	ah,Dealloc		; Free Allocated Memory 		;an001; dms;
-	int	21h			; invoke INT 21h			;an001; dms;
+	mov	ax,word ptr es:[PSP_Env]
+	or	ax,ax
+	jz	environment_done
+	push	es			; retain the PSP across Free Memory
+	mov	es,ax
+	mov	ah,Dealloc
+	int	DOS_CALL
+	pop	es
+	jc	environment_done
+	mov	word ptr es:[PSP_Env],0
+environment_done:
 	pop	es			; restore regs				;an001; dms;
 	pop	bx			;					;an001; dms;
 	pop	ax			;					;an001; dms;
@@ -1751,6 +1750,7 @@ Set_Vectors		proc	near	;set to new vectors			;an001; dms;
 	    call    Release_Environment ;release the environmental vector	;an001; dms;
 
 	    mov     dx,prog_size	;end but stay resident
+	    xor     al,al		; success
 	    mov     ah,KEEP_PROCESS	;(31h) NS- ASSIGN loaded in mem
 	    int     DOS_CALL
 
