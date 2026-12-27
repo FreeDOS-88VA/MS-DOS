@@ -572,6 +572,12 @@ TranVarEnd	LABEL	BYTE
 
 olderrno	dw	?
 
+IFDEF PC88VA
+; Survives transient reload. Length, up to COMBUFLEN-1 bytes and CR.
+	PUBLIC	VAHistory
+VAHistory	DB	0,0DH,127 DUP (0)
+ENDIF
+
 RESMSGEND	DW	0			;AN000;; holds offset of msg end (end of resident)
 
 .xlist

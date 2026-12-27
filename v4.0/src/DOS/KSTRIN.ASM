@@ -12,12 +12,28 @@ Break
 ; Returns:
 ;	None
 
+IFDEF PC88VA
+	i_need	ConSwap,BYTE
+VARecall	DB	0	; only for this invocation, never stores text
+ENDIF
+
 	procedure   $STD_CON_STRING_INPUT,NEAR	 ;System call 10
 ASSUME	DS:NOTHING,ES:NOTHING
 
 	MOV	AX,SS
 	MOV	ES,AX
 	MOV	SI,DX
+IFDEF PC88VA
+	MOV	CS:VARecall,0
+	CMP	BX,5641H	; COMMAND REGCOM cooked console prompt only
+	JNE	VANoRecall
+	CMP	CX,4C45H
+	JNE	VANoRecall
+	CMP	BYTE PTR [ConSwap],0
+	JNE	VANoRecall
+	INC	CS:VARecall
+VANoRecall:
+ENDIF
 	XOR	CH,CH
 	LODSW
 	mov	cs:Temp_Var,si	 ;AN000;   ; 3/31/KK
@@ -73,6 +89,24 @@ entry	GETCH
 	call	IntCNE0 	;AN000;; 2/17/KK
 	jz	SavCh		;AN000;; if ZF set then interim character 2/17/KK
 GOTCH:
+IFDEF PC88VA
+; VA Up is ^K. Leave it literal except on an empty prompt with a
+; template. Rewind after Skip/Delete and copy like F3, without CR.
+	CMP	AL,0BH
+	JNE	VAOtherKey
+	OR	DH,DH
+	JNZ	VAOtherKey
+	OR	BL,BL
+	JZ	VAOtherKey
+	CMP	CS:VARecall,0
+	JE	VAOtherKey
+	XOR	AX,AX
+	MOV	AL,BH
+	SUB	SI,AX		; BH counts template bytes, including pairs
+	XOR	BH,BH
+	JMP	COPYLIN
+VAOtherKey:
+ENDIF
 ;
 ; ^F ignored in case BIOS did not flush the input queue.
 ;

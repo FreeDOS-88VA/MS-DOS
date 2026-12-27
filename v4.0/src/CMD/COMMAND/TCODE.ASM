@@ -35,6 +35,9 @@ DATARES 	SEGMENT PUBLIC BYTE	;AC000;
 	EXTRN	RESTDIR:BYTE
 	EXTRN	SINGLECOM:WORD
 	EXTRN	VERVAL:WORD
+IFDEF PC88VA
+	EXTRN	VAHistory:BYTE
+ENDIF
 DATARES ENDS
 
 TRANDATA	SEGMENT PUBLIC BYTE	;AC000;
@@ -356,9 +359,13 @@ REGCOM:
 
 	PUSH	CS
 	POP	DS				; Need local segment to point to buffer
+IFDEF PC88VA
+	CALL	VAReadCommand
+ELSE
 	MOV	DX,OFFSET TRANGROUP:UCOMBUF
 	MOV	AH,STD_CON_STRING_INPUT
 	INT	int_command			; Get a command
+ENDIF
 	MOV	CL,[UCOMBUF]
 	XOR	CH,CH
 	ADD	CX,3
@@ -531,6 +538,109 @@ nosetflag:
 
 EXITJ:
 	JMP	$EXITPREP
+
+IFDEF PC88VA
+ASSUME	DS:TRANGROUP,ES:TRANGROUP
+; Only the interactive prompt opts in. Start with an empty template even
+; on redirected reads so F3 cannot recover a previous console command.
+VAReadCommand:
+; IOCTL 4400h returns the device header high byte (character 8000h,
+; network 1000h) and DOS handle flags in DL.
+	PUSH	BX
+	PUSHF
+	MOV	WORD PTR [UCOMBUF+1],0D00H
+	XOR	BX,BX
+	MOV	AX,4400H
+	INT	int_command
+	JC	VAReadLine
+	AND	DX,9000H OR devid_ISDEV OR devid_RAW OR devid_ISCIN
+	CMP	DX,8000H OR devid_ISDEV OR devid_ISCIN
+	JNE	VAReadLine
+	INC	BX
+	MOV	AX,4400H
+	INT	int_command
+	JC	VAReadLine
+	AND	DX,9000H OR devid_ISDEV OR devid_RAW OR devid_ISCOT
+	CMP	DX,8000H OR devid_ISDEV OR devid_ISCOT
+	JNE	VAReadLine
+
+	PUSH	DS
+	MOV	DS,[RESSEG]
+ASSUME	DS:RESGROUP
+	MOV	SI,OFFSET RESGROUP:VAHistory
+	CALL	VAHistorySize
+	MOV	DI,OFFSET TRANGROUP:UCOMBUF+1
+	REP	MOVSB
+	POP	DS
+ASSUME	DS:TRANGROUP
+	MOV	BX,5641H		; private KSTRIN prompt signature
+	MOV	CX,4C45H
+VAReadLine:
+	POPF
+	MOV	DX,OFFSET TRANGROUP:UCOMBUF
+	MOV	AH,STD_CON_STRING_INPUT
+	INT	int_command
+	CMP	BX,5641H		; otherwise BX is handle 0 or 1
+	POP	BX
+	JNE	VAReadDone
+	MOV	SI,OFFSET TRANGROUP:UCOMBUF+1
+	CALL	VAHistorySize
+	JCXZ	VAReadDone
+	PUSH	ES
+	MOV	ES,[RESSEG]
+	MOV	DI,OFFSET RESGROUP:VAHistory
+	REP	MOVSB
+	POP	ES
+VAReadDone:
+	RET
+
+; DS:SI -> length. Return CX including length and CR, or zero for
+; invalid/blank lines. Validate whole characters in both directions.
+VAHistorySize:
+	PUSH	SI
+	XOR	CX,CX
+	LODSB
+	CMP	AL,COMBUFLEN
+	JAE	VAInvalid
+	MOV	CL,AL
+	JCXZ	VAInvalid
+	MOV	AH,AL
+VABlank:
+	LODSB
+	CMP	AL,' '
+	JE	VANextBlank
+	CMP	AL,9
+	JNE	VACharacter
+VANextBlank:
+	LOOP	VABlank
+	JMP	SHORT VAInvalid
+VANextChar:
+	LODSB
+VACharacter:
+	INVOKE	TESTKANJ
+	JZ	VASingle
+	DEC	CX
+	JZ	VAInvalid
+	LODSB			; valid Shift-JIS trail byte
+	CMP	AL,40H
+	JB	VAInvalid
+	CMP	AL,7FH
+	JE	VAInvalid
+	CMP	AL,0FCH
+	JA	VAInvalid
+VASingle:
+	LOOP	VANextChar
+	CMP	BYTE PTR [SI],0DH
+	JNE	VAInvalid
+	MOV	CL,AH
+	ADD	CL,2
+	POP	SI
+	RET
+VAInvalid:
+	XOR	CX,CX
+	POP	SI
+	RET
+ENDIF
 
 IF IBM
 	include mshalo.asm
