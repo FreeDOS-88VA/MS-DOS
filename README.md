@@ -9,11 +9,24 @@ The MS-DOS v1.25 and v2.0 files [were originally shared at the Computer History 
 
 ## NEC PC-88VA port
 
-Run `make` to produce the Japanese 2HD disk and its `.xz` copy in `out/`.
+The default branch is `release/msdos-va`. The original Microsoft tree
+remains on [main](https://github.com/FreeDOS-88VA/MS-DOS/tree/main).
+
+```sh
+git clone https://github.com/FreeDOS-88VA/MS-DOS.git
+cd MS-DOS
+make
+make check
+```
+
+This produces the Japanese 2HD disk `out/msdos4-pc88va-2hd.d88`,
+its `.xz` copy and `SHA256SUMS`.
 You need a C compiler, GNU make, Python 3.8+, and xz. A Git checkout also
 needs Git to fetch the locked emu2 source on the first build; the source
 tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
-`make check`, `make dist`, and `make clean`.
+`make check`, `make dist`, and `make clean`. Pull requests run a clean
+build and checksum check. [Dated release tags](docs/R3-release.md)
+prepare a draft for manual publication.
 
 The VA port includes [selected fixes and MORE](docs/B2-dos40-bugs.md),
 [DELTREE](docs/X3/deltree.md), [MOVE](docs/X3/move.md),

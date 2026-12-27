@@ -134,9 +134,21 @@ def xz(output, write):
         temp.unlink(missing_ok=True)
 
 
+def check_version(version):
+    # Keep make dist compatible with the original numbered previews.
+    if re.fullmatch(r'[0-9]+(?:\.[0-9]+)*', version):
+        return
+    tag = re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-([0-9]{8})', version)
+    if not tag:
+        raise SystemExit('VERSION must be numeric, dotted numeric or MAJOR.MINOR.PATCH-YYYYMMDD')
+    try:
+        datetime.strptime(tag[1], '%Y%m%d')
+    except ValueError:
+        raise SystemExit('Invalid release date in VERSION') from None
+
+
 def dist(version):
-    if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)*', version):
-        raise SystemExit('VERSION must be a dotted numeric release version')
+    check_version(version)
     verify_tools(ROOT / 'v4.0/src/TOOLS')
     if digest((ROOT / HOSTDRV / 'HOSTDRV.COM').read_bytes()) != LOCK['hostdrv']['sha256']:
         raise SystemExit('HOSTDRV.COM digest mismatch')
