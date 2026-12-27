@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 
-def boot(out, model, disk, commands, second=None):
+def boot(out, model, disk, commands, second=None, *, ram=None):
     sys.path.insert(0, os.environ['VAEG_QA'])
     from m75_scsi_harness import decode_screen
     out.mkdir()
@@ -18,8 +18,12 @@ def boot(out, model, disk, commands, second=None):
         if cmd:
             script.append('input-line ' + cmd)
     (out / 'run.debug').write_text('\n'.join(script + ['exit', '']))
+    cfg = ['--no-cfg']
+    if ram is not None:
+        (out / 'run.ini').write_text(f'[NekoProjectII]\nMain_RAM={ram}\nMain_RAM_Auto=true\n')
+        cfg = ['--cfg', 'run.ini']
     args = [os.environ['VAEG'], '--model', model, '--roms', os.environ['VAEG_ROMS'],
-            '--no-cfg', '--no-bkupmem', '--debug', '--nowait', '--frameskip', 'full',
+            *cfg, '--no-bkupmem', '--debug', '--nowait', '--frameskip', 'full',
             '--debug-output-dir', '.', '--debug-script', 'run.debug',
             '--fdd1', 'boot.d88', '--fdd2', 'second.d88' if second is not None else 'none',
             '--2td-drives', '0']

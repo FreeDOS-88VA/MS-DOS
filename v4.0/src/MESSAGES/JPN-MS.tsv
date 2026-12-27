@@ -456,6 +456,15 @@ MEM.48	-- 空き --
 MEM.49	プログラム
 MEM.50	環境
 MEM.51	データ
+MEM.52	モジュール別の通常メモリ使用量	名前             バイト	------------ ----------
+MEM.53	システム
+MEM.54	空き
+MEM.55	合計
+MEM.56	MEM: 分類に必要なメモリが足りません。
+MEM.57	MEM: メモリ管理ブロックの連鎖が正しくありません。
+MEM.58	MEM [/C | /DEBUG | /PROGRAM]	/C /CLASSIFY  モジュール別	/D /DEBUG /PROGRAM  詳細
+MEM.59	MEM: スイッチが正しくありません。
+MEM.60	MEM: 引数が正しくありません。
 
 # DELTREE
 DELTREE.1	DELTREE の対象を指定してください。

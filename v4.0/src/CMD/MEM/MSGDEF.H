@@ -48,6 +48,15 @@
 #define ProgramMsg			49
 #define EnvironMsg			50
 #define DataMsg 			51
+#define ClassTitleMsg           52
+#define ClassSystemMsg          53
+#define ClassFreeMsg            54
+#define ClassTotalMsg           55
+#define ClassErrorMsg           56
+#define ClassBadArenaMsg        57
+#define MemHelpMsg              58
+#define InvalidSwitchMsg        59
+#define InvalidParamMsg         60
 
 
 #define ParseError1Msg			01

@@ -34,8 +34,8 @@ def disk(boot_sector, files, commands):
     return d88(raw, 'VA TEST')
 
 
-def run(out, model, media, frames, marker, second=None):
-    result, screens = boot(out, model, media, [(frames, '')], second)
+def run(out, model, media, frames, marker, second=None, *, ram=None):
+    result, screens = boot(out, model, media, [(frames, '')], second, ram=ram)
     text = screens[-1]
     print(text, flush=True)
     if marker not in text.splitlines() or not text.endswith('A:\\>'):
