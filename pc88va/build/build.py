@@ -353,6 +353,7 @@ def main():
     text = {name: dos_text((HERE / 'disk' / name).read_bytes()) for name in disk['text_files']}
     text['LICENSE.TXT'] = dos_text((tree / 'LICENSE').read_bytes())
     text['DOS4LIC.TXT'] = dos_text((tree / 'v4.0/LICENSE').read_bytes())
+    text['EDITLIC.TXT'] = dos_text((tree / 'v4.0/src/CMD/EDIT/EDITLIC.TXT').read_bytes())
     files = [('IO.SYS', iosys, 0x07), ('MSDOS.SYS', msdos_sys, 0x07),
              ('COMMAND.COM', command, 0x20)]
     files += [(name, text[name], 0x20) for name in sorted(text)]

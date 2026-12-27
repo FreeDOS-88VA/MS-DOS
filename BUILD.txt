@@ -18,6 +18,7 @@ message variant instead, run `make MESSAGES=en` after extraction or in
 the checkout. The source tarball always defaults to Japanese messages.
 
 The MS-DOS sources and PC-88VA port code are MIT (LICENSE).
+EDIT is BSD-2-Clause (v4.0/src/CMD/EDIT/EDITLIC.TXT).
 pc88va/build/ and the top-level Makefile are GPL-2.0-or-later
 (see pc88va/build/COPYING).
 Bundled emu2 retains its own licence (vendor/emu2/LICENSE).

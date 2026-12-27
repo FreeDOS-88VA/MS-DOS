@@ -575,7 +575,9 @@ on the same VA configuration before and after the change.
 - [X4b](X4/cursor.md) enables Ctrl+B and Ctrl+A to edit inside a
   nonempty command line. The cursor moves over whole Shift-JIS
   characters. Editing runs in the transient part of COMMAND.
-- X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
+- [X5](X5/edit.md) ports EDIT to the VA console with Shift-JIS editing,
+  search and replacement. EDIT.EXE and its BSD notice are on the
+  boot disk. It adds no resident code.
 
 ## Follow-ups
 - F1 accepted 2026-11-23 (`docs/F1-small-fixes.md`): FORMAT /S (SASI and

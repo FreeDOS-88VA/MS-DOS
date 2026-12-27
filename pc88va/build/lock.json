@@ -23,6 +23,7 @@
       "v4.0/src/CMD/COMP",
       "v4.0/src/CMD/DEBUG",
       "v4.0/src/CMD/DELTREE",
+      "v4.0/src/CMD/EDIT",
       "v4.0/src/CMD/EDLIN",
       "v4.0/src/CMD/EXE2BIN",
       "v4.0/src/CMD/FASTOPEN",
@@ -164,6 +165,10 @@
     "DELTREE.EXE": [
       "CMD/DELTREE",
       "deltree.exe"
+    ],
+    "EDIT.EXE": [
+      "CMD/EDIT",
+      "edit.exe"
     ],
     "EDLIN.COM": [
       "CMD/EDLIN",
