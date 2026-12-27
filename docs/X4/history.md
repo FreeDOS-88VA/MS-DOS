@@ -4,7 +4,8 @@ Press **Up** at an empty COMMAND prompt to recall the last nonblank
 command. Edit the text, then press Return to run it. Up and Ctrl-K
 produce the same byte on VA. They still insert `^K` on a nonempty
 line or without a template. F1 through F10 and the NEC editing keys
-continue to work. F7 makes the current text the template for the rest
+continue to work until you enter [cursor editing](cursor.md).
+F7 makes the current text the template for the rest
 of that input. Canceling with Ctrl-C discards that temporary change.
 
 Each COMMAND instance remembers one line, up to 127 bytes, for its

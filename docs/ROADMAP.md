@@ -572,6 +572,9 @@ on the same VA configuration before and after the change.
 - [X4a](X4/history.md) recalls the last nonblank command with Up
   at an empty prompt. History belongs to each COMMAND shell. Normal
   application input and VA device key mappings are preserved.
+- [X4b](X4/cursor.md) enables Ctrl+B and Ctrl+A to edit inside a
+  nonempty command line. The cursor moves over whole Shift-JIS
+  characters. Editing runs in the transient part of COMMAND.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
 
 ## Follow-ups

@@ -82,7 +82,7 @@ tcmd2a.obj:  tcmd2a.asm comsw.asm $(inc)\dossym.inc $(inc)\ioctl.inc \
 tcmd2b.obj:  tcmd2b.asm comsw.asm $(inc)\dossym.inc \
     $(inc)\devsym.inc comseg.asm comequ.asm ifequ.asm
 
-tcode.obj:  tcode.asm comsw.asm $(inc)\dossym.inc \
+tcode.obj:  tcode.asm vacur.inc comsw.asm $(inc)\dossym.inc \
     $(inc)\devsym.inc comseg.asm comequ.asm ifequ.asm \
     $(inc)\mshalo.asm
 

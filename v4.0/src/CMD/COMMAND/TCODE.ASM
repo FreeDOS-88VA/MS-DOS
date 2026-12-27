@@ -573,8 +573,10 @@ ASSUME	DS:RESGROUP
 	REP	MOVSB
 	POP	DS
 ASSUME	DS:TRANGROUP
+	CALL	VCAsk			; PROMPT may contain invisible CSI bytes
+	MOV	[COMBUF+2],DH		; VCColumn
 	MOV	BX,5641H		; private KSTRIN prompt signature
-	MOV	CX,4C45H
+	MOV	CX,4C46H
 VAReadLine:
 	POPF
 	MOV	DX,OFFSET TRANGROUP:UCOMBUF
@@ -583,6 +585,14 @@ VAReadLine:
 	CMP	BX,5641H		; otherwise BX is handle 0 or 1
 	POP	BX
 	JNE	VAReadDone
+	TEST	[UCOMBUF+1],80H
+	JZ	VACompleted
+	PUSH	BX
+	CALL	VACursor
+	POP	BX
+	JNC	VACompleted
+	JMP	VAReadCommand		; Ctrl+X starts a fresh template
+VACompleted:
 	MOV	SI,OFFSET TRANGROUP:UCOMBUF+1
 	CALL	VAHistorySize
 	JCXZ	VAReadDone
@@ -640,6 +650,8 @@ VAInvalid:
 	XOR	CX,CX
 	POP	SI
 	RET
+
+	include vacur.inc
 ENDIF
 
 IF IBM
