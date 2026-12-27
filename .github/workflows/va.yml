@@ -43,7 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          disk=msdos4-pc88va-2hd.d88
+          disk="msdos4-pc88va-2hd-$GITHUB_REF_NAME.d88"
           archive="msdos4-va-$GITHUB_REF_NAME-src.tar.xz"
           sha256sum "$disk" "$disk.xz" "$archive" | cmp - SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \

@@ -21,7 +21,8 @@ A checkout also accepts dated versions such as 4.0.1-20261227.
 After a clean Japanese build, run
   bash pc88va/build/release.sh 4.0.1-20261227
 to verify an offline rebuild and stage the disk, XZ, source archive
-and three-file SHA256SUMS under build/release/. This local command
+and three-file SHA256SUMS under build/release/. The staged disk is
+msdos4-pc88va-2hd-4.0.1-20261227.d88 for that example. This local command
 creates no tag or GitHub release. It needs Bash, GNU tar, sha256sum
 and cmp in addition to the tools above.
 
