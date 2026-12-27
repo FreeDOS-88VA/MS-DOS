@@ -520,7 +520,28 @@ Exclude the upper and extended memory work, Windows support and GW-BASIC.
 Check each port against its source revision and measure resident memory
 on the same VA configuration before and after the change.
 
-- X1 checks the 4.01 and PD0255 changes already imported in B2.
+- X1 verified the 4.01, PD0255 and IR80263 imports in B2. Run
+  `python3 docs/X1/verify-b2.py /path/to/msdos40-kernel` in a full
+  checkout with both histories available. All ten patches including
+  context match, and the ten VA files at `b656b4b` are unchanged since
+  `42f6da9`. The negative control `--va-rev 42f6da9^` fails on DEV.ASM.
+  No reapplication or resident size change.
+  The Japanese 2HD image (Git revision `d5587810` on the boot screen,
+  SHA-256 `165bdde6d64c66fc97efe358bad3583b609cf1e7fdd278470e88b38a8469b7fc`)
+  passed `make check`. The B2 harness stalled on a PC wait on VA.
+  For vaeg VA and VA2 (640 KiB), used the C2 harness instead.
+  Replayed the B2 commands with C2 frame timing on disposable disks.
+  On the first boot TYPE showed HELLO, CHKDSK returned to the prompt,
+  and host comparisons confirmed both files in SUB. After reboot the
+  copy back to Z.COM matched COMMAND.COM byte for byte on both models.
+  The first replay (650 frames between commands) left SUB/X.COM.
+  Repeating boot two with the vaeg-main build, captures per command
+  and 1750 frames after each FC showed FASTOPEN installed and both
+  FC /B comparisons matching on both models. The test files and SUB
+  were removed, both FATs matched and CHKDSK returned to the prompt
+  with 723,968 bytes free on disk and 504,160 bytes free in memory.
+  FASTOPEN mid-extent truncation, the 64 MiB carry and physical hardware
+  remain untested.
 - X2 isolates kernel fixes, starting with FAT read errors during writes.
 - X3 evaluates external commands individually, including Shift-JIS paths.
 - X4 evaluates history within the VA line editor.
