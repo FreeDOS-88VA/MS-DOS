@@ -29,7 +29,7 @@ CONFIG.SYS の BIOSAREA= (16 進セグメント、既定値 1340)
   これらの ROM 機能をすべて使う場合は既定値 1340 のままにします。
 
 ソース: https://github.com/FreeDOS-88VA/MS-DOS
-ブランチ: release/msdos-va (ビルドは make)
+ブランチ: main (ビルドは make)
 
 VAEG エミュレーターで動作を確認しました。
 実機での動作報告はリリースノートを参照してください。

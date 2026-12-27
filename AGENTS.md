@@ -1,6 +1,6 @@
 # AGENTS.md — MS-DOS 4.0 for NEC PC-88VA
 
-Working tree of `FreeDOS-88VA/MS-DOS`, branch `release/msdos-va`.
+Working tree of `FreeDOS-88VA/MS-DOS`, branch `main`.
 PC-88VA code lives in `pc88va/`, `v4.0/pc88va/` and `v2.0/pc88va/`;
 changes to the Microsoft sources stay under `v4.0/src`.
 
@@ -27,7 +27,7 @@ changes to the Microsoft sources stay under `v4.0/src`.
    The next milestone starts only after this decision.
 
 Standing approval from the maintainer (2026-11-21): once Opus 5.5 has
-accepted a milestone, merge it into `release/msdos-va` and push without
+accepted a milestone, merge it into `main` and push without
 asking again. Releases, publishing disks, and pushes to other
 repositories (PRs are fine) still need the maintainer.
 

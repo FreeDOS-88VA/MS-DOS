@@ -1,15 +1,30 @@
 # R3 — PC-88VA release preparation
 
-A plain clone selects `release/msdos-va`. The Microsoft source snapshot
-stays on `main`. For an existing clone, run `git fetch origin`,
-`git remote set-head origin -a` and `git switch release/msdos-va`
-when ready to change branches.
+A plain clone selects `main` for PC-88VA development and releases.
+`upstream/microsoft` preserves the original Microsoft snapshot at
+`2d04cacc5322951f187bb17e017c12920ac8ebe2`.
 
 The [workflow](../.github/workflows/va.yml) runs a clean Japanese build
 with `make -j2 all check` when a pull request opens, reopens or receives
 new commits. Ordinary branch pushes do not start a separate build.
 PR jobs have read-only repository access. These checks verify the DOS
 tools and disk hashes. They do not require ROMs or boot an emulator.
+
+## Updating an existing clone
+
+R4 retires `release/msdos-va`. Commit or stash local changes, including
+untracked files you want to keep, before switching. If your clone fetches
+only `release/msdos-va`, first run `git remote set-branches origin main upstream/microsoft`.
+Run `git fetch origin`
+and `git remote set-head origin -a`, then inspect `git branch -vv`.
+
+If you have an old local `main`, save it under an unused name with
+`git branch -m main saved-main`. If it tracked `origin/main`, run
+`git branch --unset-upstream saved-main` to prevent pulling VA changes
+into that branch. Then create the new local branch with
+`git switch -c main --track origin/main`. Keep any local `release/msdos-va`
+until you have reviewed its unmerged commits with
+`git log main..release/msdos-va`.
 
 ## Prepare locally
 
