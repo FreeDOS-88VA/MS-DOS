@@ -569,7 +569,9 @@ on the same VA configuration before and after the change.
 - [X3e](X3/assign.md) fixes ASSIGN exit codes, FCB drive restoration
   and resident environment cleanup. The resident size stays at
   1,600 bytes. Native 2TD drive mapping is checked on VA2.
-- X4 evaluates history within the VA line editor.
+- [X4a](X4/history.md) recalls the last nonblank command with Up
+  at an empty prompt. History belongs to each COMMAND shell. Normal
+  application input and VA device key mappings are preserved.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
 
 ## Follow-ups

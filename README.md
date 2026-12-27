@@ -23,6 +23,9 @@ from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
+At an empty COMMAND prompt, press **Up** to [recall the previous
+nonblank command](docs/X4/history.md). Edit it and press Return to run it.
+
 For the SASI boot menu, PC-Engine capture procedure, and current test limits,
 see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
