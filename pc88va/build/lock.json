@@ -4,6 +4,7 @@
     "paths": [
       "LICENSE",
       "pc88va",
+      "v4.0/LICENSE",
       "v4.0/pc88va",
       "v4.0/src/TOOLS",
       "v4.0/src/MESSAGES",
@@ -21,6 +22,7 @@
       "v4.0/src/CMD/COMMAND",
       "v4.0/src/CMD/COMP",
       "v4.0/src/CMD/DEBUG",
+      "v4.0/src/CMD/DELTREE",
       "v4.0/src/CMD/EDLIN",
       "v4.0/src/CMD/EXE2BIN",
       "v4.0/src/CMD/FASTOPEN",
@@ -157,6 +159,10 @@
     "DEBUG.COM": [
       "CMD/DEBUG",
       "debug.com"
+    ],
+    "DELTREE.EXE": [
+      "CMD/DELTREE",
+      "deltree.exe"
     ],
     "EDLIN.COM": [
       "CMD/EDLIN",
