@@ -11,7 +11,8 @@ deltree.ctl: deltree.skl $(msg)\$(COUNTRY).msg makefile
 _msgret.obj: _msgret.asm deltree.ctl $(inc)\vacmsg.inc $(inc)\sysmsg.inc \
              $(inc)\msgserv.asm $(inc)\msgdcl.inc
 
-deltree.obj: deltree.c $(hinc)\cds.h $(hinc)\sysvar.h $(hinc)\msgret.h $(hinc)\vacmd.h makefile
+deltree.obj: deltree.c $(hinc)\cds.h $(hinc)\sysvar.h $(hinc)\msgret.h \
+             $(hinc)\vacmd.h $(hinc)\vapath.h makefile
 
 deltree.exe: deltree.obj _msgret.obj
 	link deltree+_msgret,,,..\..\inc\comsubs.lib /STACK:16384;

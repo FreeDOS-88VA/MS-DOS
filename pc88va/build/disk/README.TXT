@@ -9,6 +9,7 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
   2TD からの起動 (2TD があると SASI のドライブ名は 2TD の後になります)
   FORMAT / SYS、PC-Engine にも対応した HDD 起動メニュー
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
+  MOVE でファイルの移動とディレクトリの改名 (使い方は MOVE /?)
   DELTREE でディレクトリとその内容を削除 (使い方は DELTREE /?)
   vaeg 専用のホストフォルダー接続: HOSTDRV.TXT を参照。
 

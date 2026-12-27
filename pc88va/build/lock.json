@@ -32,6 +32,7 @@
       "v4.0/src/CMD/LABEL",
       "v4.0/src/CMD/MEM",
       "v4.0/src/CMD/MORE",
+      "v4.0/src/CMD/MOVE",
       "v4.0/src/CMD/NLSFUNC",
       "v4.0/src/CMD/RECOVER",
       "v4.0/src/CMD/REPLACE",
@@ -199,6 +200,10 @@
     "MORE.COM": [
       "CMD/MORE",
       "more.com"
+    ],
+    "MOVE.EXE": [
+      "CMD/MOVE",
+      "move.exe"
     ],
     "NLSFUNC.EXE": [
       "CMD/NLSFUNC",

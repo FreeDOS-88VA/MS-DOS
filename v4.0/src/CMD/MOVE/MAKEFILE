@@ -1,0 +1,18 @@
+# DOS 4 message tools and the small-model 8086 C compiler in TOOLS.INI
+msg     =..\..\messages
+dos     =..\..\dos
+inc     =..\..\inc
+hinc    =..\..\h
+
+all: move.exe
+
+move.ctl: move.skl $(msg)\$(COUNTRY).msg makefile
+
+_msgret.obj: _msgret.asm move.ctl $(inc)\vacmsg.inc $(inc)\sysmsg.inc \
+             $(inc)\msgserv.asm $(inc)\msgdcl.inc
+
+move.obj: move.c $(hinc)\cds.h $(hinc)\sysvar.h $(hinc)\msgret.h \
+             $(hinc)\vacmd.h $(hinc)\vapath.h makefile
+
+move.exe: move.obj _msgret.obj
+	link move+_msgret,,,..\..\inc\comsubs.lib /STACK:8192;
