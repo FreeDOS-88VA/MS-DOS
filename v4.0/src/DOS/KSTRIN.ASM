@@ -28,10 +28,17 @@ IFDEF PC88VA
 	CMP	BX,5641H	; COMMAND REGCOM cooked console prompt only
 	JNE	VANoRecall
 	CMP	CX,4C45H
+	JE	VAAllowRecall
+	CMP	CX,4C46H	; cursor handoff needs bit 7 of length
 	JNE	VANoRecall
-	CMP	BYTE PTR [ConSwap],0
+	CMP	BYTE PTR [SI],128
 	JNE	VANoRecall
 	INC	CS:VARecall
+VAAllowRecall:
+	INC	CS:VARecall
+	CMP	BYTE PTR [ConSwap],0
+	JE	VANoRecall
+	MOV	CS:VARecall,0
 VANoRecall:
 ENDIF
 	XOR	CH,CH
@@ -90,6 +97,19 @@ entry	GETCH
 	jz	SavCh		;AN000;; if ZF set then interim character 2/17/KK
 GOTCH:
 IFDEF PC88VA
+; Hand a nonempty live draft to COMMAND without echoing CR. Its
+; terminator carries the initial column plus bit 7 for Ctrl+B.
+	CMP	CS:VARecall,2
+	JNE	VARecallKey
+	OR	DH,DH
+	JZ	VARecallKey
+	CMP	AL,1
+	JE	VAHandOff
+	CMP	AL,2
+	JNE	VARecallKey
+VAHandOff:
+	JMP	VAHandOffCopy
+VARecallKey:
 ; VA Up is ^K. Leave it literal except on an empty prompt with a
 ; template. Rewind after Skip/Delete and copy like F3, without CR.
 	CMP	AL,0BH
@@ -679,6 +699,25 @@ entry	REEDIT
 	MOV	AL,c_LF
 	JMP	OUTT
 
+IFDEF PC88VA
+VAHandOffCopy:
+	MOV	AH,[STARTPOS]
+VACursorMod:
+	CMP	AH,80
+	JB	VACursorCol
+	SUB	AH,80
+	JMP	SHORT VACursorMod
+VACursorCol:
+	DEC	AL
+	ROR	AL,1
+	OR	AL,AH
+	STOSB
+	POP	DI
+	MOV	[DI-1],DH
+	OR	BYTE PTR [DI-1],80H
+	INC	DH
+	JMP	COPYNEW
+ENDIF
 EndProc $STD_CON_STRING_INPUT
 
 ;-------------- Start of DBCS 2/17/KK
