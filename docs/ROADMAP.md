@@ -547,7 +547,11 @@ on the same VA configuration before and after the change.
 - [X2b](X2/allocate.md) ports the separate allocation chain from
   `810e47c`. An interrupted scan no longer stores a temporary link
   in the media ID or in an existing file. The Japanese 2HD kernel
-  grows by 64 bytes. EXEC changes are reviewed separately.
+  grows by 64 bytes.
+- [X2c](X2/exec-memory.md) checks EXEC memory limits and preserves
+  the parent's environment on failure. Both languages passed 16
+  cases on VA and VA2. The Japanese kernel grows by another 64 bytes.
+  Relocation reads are reviewed separately.
 - X3 evaluates external commands individually, including Shift-JIS paths.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
