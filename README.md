@@ -16,6 +16,7 @@ tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
 `make check`, `make dist`, and `make clean`.
 
 The VA port includes [selected fixes and MORE](docs/B2-dos40-bugs.md)
+and [DELTREE](docs/X3/deltree.md)
 from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
@@ -47,6 +48,8 @@ expansion RAM left mapped there.
 # License
 
 The MS-DOS sources and PC-88VA port code are [MIT-licensed](LICENSE).
+The [DOS 4.0 license](v4.0/LICENSE) credits IBM and Microsoft. Both
+notices are on the boot disk as `LICENSE.TXT` and `DOS4LIC.TXT`.
 The builder in `pc88va/build/` and the top-level `Makefile` are GPL-2.0-or-later;
 see [`pc88va/build/COPYING`](pc88va/build/COPYING).
 Emu2 in the source tarball retains its own licence (`vendor/emu2/LICENSE`).

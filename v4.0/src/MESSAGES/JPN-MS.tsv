@@ -456,3 +456,11 @@ MEM.48	-- 空き --
 MEM.49	プログラム
 MEM.50	環境
 MEM.51	データ
+
+# DELTREE
+DELTREE.1	DELTREE の対象を指定してください。
+DELTREE.2	DELTREE の引数またはパスが正しくありません。
+DELTREE.3	%1 を削除できません。
+DELTREE.4	%1 とその中身をすべて削除しますか (Y/N)?\s
+DELTREE.5	DELTREE [/Y] パス ...	ディレクトリとその中身を削除します。/Y で確認を省略します。
+DELTREE.6	%1 を削除しています。

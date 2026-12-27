@@ -1,7 +1,7 @@
 PC-88VA 用 日本語 MS-DOS 4.00 プレビュー
 
 MIT ライセンスの MS-DOS ソースをもとにした非公式版です。
-Microsoft および NEC のサポート対象外です。LICENSE.TXT を参照。
+Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
 
 主な機能
   日本語表示と ROM JFP を使った日本語入力
@@ -9,6 +9,7 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT を参照。
   2TD からの起動 (2TD があると SASI のドライブ名は 2TD の後になります)
   FORMAT / SYS、PC-Engine にも対応した HDD 起動メニュー
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
+  DELTREE でディレクトリとその内容を削除 (使い方は DELTREE /?)
   vaeg 専用のホストフォルダー接続: HOSTDRV.TXT を参照。
 
 CONFIG.SYS の BIOSAREA= (16 進セグメント、既定値 1340)

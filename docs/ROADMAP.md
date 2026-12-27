@@ -554,7 +554,9 @@ on the same VA configuration before and after the change.
 - [X2d](X2/exec-reads.md) rejects short MZ relocation batches and
   skips zero entries. VA and VA2 passed 29 EXEC cases per language.
   The Japanese kernel adds 32 bytes, bringing X2 to 160 bytes total.
-- X3 evaluates external commands individually, including Shift-JIS paths.
+- [X3a](X3/deltree.md) adds DELTREE with Shift-JIS path parsing,
+  SUBST and root checks, and redirected confirmation. It adds no
+  resident memory. The boot disk now includes the DOS 4 MIT notice.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
 

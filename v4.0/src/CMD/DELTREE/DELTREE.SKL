@@ -1,0 +1,11 @@
+:util DELTREE
+:class 1
+:class 2
+:class A
+:def 1 "DELTREE: Required parameters missing.",CR,LF
+:def 2 "DELTREE: Invalid parameter or path.",CR,LF
+:def 3 "DELTREE: Cannot delete %1",CR,LF
+:def 4 "Delete %1 and all its contents (Y/N)? "
+:def 5 "DELTREE [/Y] path ...",CR,LF,"Delete a directory and its contents. /Y skips confirmation.",CR,LF
+:def 6 "Deleting %1",CR,LF
+:end

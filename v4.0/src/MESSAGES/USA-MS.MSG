@@ -1,4 +1,4 @@
-0085
+0086
 COMMON   0006 0038
 0001 U 0000 "Incorrect DOS version",CR,LF
 0002 U 0000 "%1 already installed",CR,LF
@@ -1184,3 +1184,10 @@ UPDATE   d072 0013
 	"  Prepare system to be restarted",CR,LF
 	"  Press any key to restart system . . ."
 0220 U 0000 CR,LF,"Invalid keyboard code specified",CR,LF
+DELTREE  d4a2 0006
+0001 U 0000 "DELTREE: Required parameters missing.",CR,LF
+0002 U 0000 "DELTREE: Invalid parameter or path.",CR,LF
+0003 U 0000 "DELTREE: Cannot delete %1",CR,LF
+0004 U 0000 "Delete %1 and all its contents (Y/N)? "
+0005 U 0000 "DELTREE [/Y] path ...",CR,LF,"Delete a directory and its contents. /Y skips confirmation.",CR,LF
+0006 U 0000 "Deleting %1",CR,LF
