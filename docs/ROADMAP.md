@@ -4,7 +4,9 @@ Milestones are handed to pi one at a time (see `AGENTS.md`). Each has a
 goal, the files it may touch, and a gate. The reference for what a NEC
 Japanese DOS ships is MS-DOS 3.3D (`NEC 日本語MS-DOS 3.3D 基本機能セット.zip`).
 
-Current state (`release/msdos-va`, f8cd7e8): VAIO.ASM provides CON, AUX
+PC-88VA development and releases use `main`.
+
+At the original baseline (`f8cd7e8`), VAIO.ASM provides CON, AUX
 and PRN stubs, CLOCK$ and a 2HD-only (1024 x 8 x 77 x 2) floppy driver;
 VAFORMAT and VASYS handle 2HD; CHKDSK and RECOVER accept 1024-byte sectors.
 
@@ -354,8 +356,15 @@ as on NEC 3.3D (built-in GRPH codes 80h–9Fh, E0h–F7h from physical keys; FFx
 
 ## Release identity
 
+R4 moves PC-88VA integration to the default branch `main`, retires
+`release/msdos-va` and preserves the original Microsoft snapshot
+`2d04cacc5322951f187bb17e017c12920ac8ebe2` on `upstream/microsoft`.
+The gate checks the snapshot hash, VA history, a fresh default clone,
+workflow lint, `make -j2 all check` and the branch in the disk README.
+See [Updating an existing clone](R3-release.md#updating-an-existing-clone).
+
 [R3](R3-release.md) checks pull requests and prepares a verified draft
-from dated tags. The VA branch is now the default checkout. The gate
+from dated tags. The gate
 covers a fresh clone, the Japanese build, date validation, workflow
 lint, checksums and a byte-identical rebuild from the source tarball.
 
@@ -368,9 +377,10 @@ single R1 sign-on; offline tarball rebuild byte-identical; Python 3.8+).
 R1 accepted 2026-11-21 (`docs/R1-boot-banner.md`): the boot COMMAND
 prints `日本語MS-DOS version 4.00 Release <YYYYMMDD> (<track>, <8-hex>)`,
 `for NEC PC-88VA Series Personal Computer`, `Ported by Nakata Maho`.
-The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC` (track `main` for
-`release/msdos-va`, date from the lock or the commit date in JST);
-`docs/R1/build-release.patch`. No resident memory cost.
+The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC`. The release track
+remains `main`, as it was on `release/msdos-va`. The date comes from the
+lock or the commit date in JST. See `docs/R1/build-release.patch`.
+No resident memory cost.
 
 ## Disks
 

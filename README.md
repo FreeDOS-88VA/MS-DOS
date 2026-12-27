@@ -9,8 +9,10 @@ The MS-DOS v1.25 and v2.0 files [were originally shared at the Computer History 
 
 ## NEC PC-88VA port
 
-The default branch is `release/msdos-va`. The original Microsoft tree
-remains on [main](https://github.com/FreeDOS-88VA/MS-DOS/tree/main).
+The default branch [main](https://github.com/FreeDOS-88VA/MS-DOS/tree/main)
+contains the PC-88VA port. The original Microsoft tree is preserved on
+[upstream/microsoft](https://github.com/FreeDOS-88VA/MS-DOS/tree/upstream/microsoft).
+For an older checkout, see [Updating an existing clone](docs/R3-release.md#updating-an-existing-clone).
 
 ```sh
 git clone https://github.com/FreeDOS-88VA/MS-DOS.git
