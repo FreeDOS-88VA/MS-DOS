@@ -453,10 +453,10 @@ exec_read_ok:
 	CALL	ExecRead
 	POP	CX			; get old count to verify
 	POP	DS
+	POP	BX			; get paragraph count back
 	JC	exec_bad_fileJ
 	DOSAssume   CS,<DS>,"EXEC/exec_read_ok"
 	CMP	CX,AX			; did we read enough?
-	POP	BX			; get paragraph count back
 	JZ	execCheckEnd		; and do reloc if no more to read
 ;
 ; The read did not match the request.  If we are off by 512 bytes or more
@@ -491,6 +491,8 @@ exec_do_reloc:
 	ADD	AX,CX			; relocated...
 	MOV	exec_init_CS,AX
 
+	CMP	exec_rle_count,0
+	JE	exec_set_PDBJ
 	XOR	CX,CX
 	MOV	DX,exec_rle_table
 	MOV	BX,exec_fh
@@ -508,43 +510,45 @@ exec_get_entries:
 
 exec_read_reloc:
 	ASSUME	DS:NOTHING
+	; Limit the entry count before converting it to bytes. The last
+	; batch may be smaller than the buffer but must be complete.
+	MOV	CX,exec_internal_buffer_size/4
+	CMP	CX,DX
+	JBE	exec_reloc_batch
+	MOV	CX,DX
+exec_reloc_batch:
+	SUB	DX,CX
 	PUSH	DX
 	MOV	DX,OFFSET DOSGROUP:exec_internal_buffer
-	MOV	CX,((exec_internal_buffer_size)/4)*4
+	SHL	CX,1
+	SHL	CX,1
+	PUSH	CX
 	PUSH	DS
 	CALL	ExecRead
 	POP	ES
+	POP	CX
 	POP	DX
 	JC	exec_bad_filej
-	MOV	CX,(exec_internal_buffer_size)/4
-	MOV	DI,OFFSET DOSGROUP:exec_internal_buffer ; Pointer to byte location in header
-;
-; Relocate a single address
-;
+	CMP	AX,CX
+	JNE	exec_bad_filej
+	SHR	CX,1
+	SHR	CX,1
+	MOV	DI,OFFSET DOSGROUP:exec_internal_buffer
 	MOV	SI,exec_rel_fac
 
 exec_reloc_one:
-	OR	DX,DX			; Any more entries?
-	JE	exec_set_PDBJ
-
-exec_get_addr:
 	LDS	BX,DWORD PTR ES:[DI]	; Get ra/sa of entry
 	MOV	AX,DS			; Relocate address of item
 	ADD	AX,SI
 	MOV	DS,AX
 	ADD	[BX],SI
 	ADD	DI,4
-	DEC	DX
-	LOOP	exec_reloc_one		; End of internal buffer?
-
-;
-; We've exhausted a single buffer's worth.  Read in the next piece
-; of the relocation table.
-;
+	LOOP	exec_reloc_one
 
 	PUSH	ES
 	POP	DS
-	JMP	exec_read_reloc
+	OR	DX,DX
+	JNZ	exec_read_reloc
 
 exec_set_PDBJ:
 	JMP	exec_set_PDB
@@ -611,12 +615,14 @@ exec_read_block:
 	XOR	AX,AX			; seek relative to beginning
 	invoke	$LSEEK			; back to beginning of file
 	POP	CX			; number to read
+	JC	exec_com_error
 	MOV	DS,exec_dma
 	XOR	DX,DX
 	PUSH	CX
 	CALL	ExecRead
 	POP	SI			; get number of bytes to read
 	jnc	OkRead
+exec_com_error:
 	jmp	exec_bad_file
 OkRead:
 	CMP	AX,SI			; did we read them all?
