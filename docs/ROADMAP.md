@@ -563,6 +563,9 @@ on the same VA configuration before and after the change.
 - [X3c](X3/mem.md) adds MEM /C and /CLASSIFY for conventional memory.
   The two reports account for loaded drivers and the JFP dictionary.
   No resident memory is added.
+- [X3d](X3/label.md) fixes LABEL command parsing and redirected
+  confirmation. It checks DOS write errors and attempts to restore
+  the old volume label after a failed creation.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
 

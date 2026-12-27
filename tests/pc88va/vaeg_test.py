@@ -5,6 +5,7 @@ import sys
 
 
 def boot(out, model, disk, commands, second=None, *, ram=None):
+    """Capture before each input line or tuple of vaeg keyboard commands."""
     sys.path.insert(0, os.environ['VAEG_QA'])
     from m75_scsi_harness import decode_screen
     out.mkdir()
@@ -15,7 +16,9 @@ def boot(out, model, disk, commands, second=None, *, ram=None):
     script = ['debug-script 1', 'limit-frame ' + str(commands[-1][0] + 400)]
     for n, (frame, cmd) in enumerate(commands):
         script += [f'wait-frame {frame}', f'capture-tvram s{n}']
-        if cmd:
+        if isinstance(cmd, tuple):
+            script.extend(cmd)
+        elif cmd:
             script.append('input-line ' + cmd)
     (out / 'run.debug').write_text('\n'.join(script + ['exit', '']))
     cfg = ['--no-cfg']
