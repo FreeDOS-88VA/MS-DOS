@@ -544,7 +544,10 @@ on the same VA configuration before and after the change.
   remain untested.
 - [X2a](X2/fat-read.md) isolates the FAT read error in DOS/DISK3.ASM
   from `810e47c`. This deliberately changes one of X1's ten files.
-  The remaining allocation and EXEC changes need separate tests.
+- [X2b](X2/allocate.md) ports the separate allocation chain from
+  `810e47c`. An interrupted scan no longer stores a temporary link
+  in the media ID or in an existing file. The Japanese 2HD kernel
+  grows by 64 bytes. EXEC changes are reviewed separately.
 - X3 evaluates external commands individually, including Shift-JIS paths.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.

@@ -12,17 +12,34 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / 'pc88va/build'))
-from build import compose, d88, dos_name, FIRST_DATA, ROOT_SECTORS, SECTOR
+from build import compose, d88, dos_name, FIRST_DATA, ROOT_SECTORS, SECTOR, TOTAL
 from readfile import raw_image, read_file
 
-PAYLOAD = b'Q' * SECTOR
+# File placement, initial contents and requested write size.
+# Entry 682 straddles two FAT sectors. Starting the free run at 681
+# makes one reservation succeed before reading the second FAT sector.
+CASES = {
+    'chain': (700, b'Q' * SECTOR, 2048),
+    'create': (681, b'', 2048),
+    'extend': (680, b'Q' * SECTOR, 3072),
+    'multi': (678, b'', 5120),
+    'full': (2 + TOTAL - FIRST_DATA - 1, b'', 2048),
+    'exhausted': (2 + TOTAL - FIRST_DATA, b'', 2048),
+}
+DISK_FULL = ('full', 'exhausted')
 FILE = 'X2DATA.BIN'
 
 
-def media(source, out):
+def media(source, out, case):
     raw = raw_image(source.read_bytes())
     probe = out / 'FATFAIL.COM'
-    subprocess.run(['nasm', '-f', 'bin', HERE / 'FATFAIL.NAS', '-o', probe], check=True)
+    start, payload, count = CASES[case]
+    options = [f'-DWRITE_BYTES={count}']
+    if case != 'chain':
+        options.append('-DALLOCATION')
+    if case in DISK_FULL:
+        options.append('-DDISK_FULL')
+    subprocess.run(['nasm', '-f', 'bin', *options, HERE / 'FATFAIL.NAS', '-o', probe], check=True)
     files = [(name, read_file(raw, name), attr) for name, attr in
              [('IO.SYS', 7), ('MSDOS.SYS', 7), ('COMMAND.COM', 32),
               ('CONFIG.SYS', 32), ('AUTOEXEC.BAT', 32), ('CHKDSK.COM', 32)]]
@@ -30,7 +47,7 @@ def media(source, out):
     # Keep FAT sector two cold until the write. FAT12 entry 700 starts
     # at byte 1050. No reads of the padding file are needed.
     first = 2 + sum((len(data) + SECTOR - 1) // SECTOR for _, data, _ in files)
-    files += [('PAD.BIN', bytes((700 - first) * SECTOR), 32), (FILE, PAYLOAD, 32)]
+    files += [('PAD.BIN', bytes((start - first) * SECTOR), 32), (FILE, payload, 32)]
     return d88(compose(raw[:SECTOR], files, 'X2', 0x5821, 0x20261227), 'X2')
 
 
@@ -66,21 +83,25 @@ def main():
     ap.add_argument('image', type=Path)
     ap.add_argument('scratch', type=Path)
     ap.add_argument('model', choices=['va', 'va2'])
+    ap.add_argument('--case', choices=CASES, default='chain')
     a = ap.parse_args()
     sys.path.insert(0, os.environ['VAEG_QA'])
     out = a.scratch.resolve()
     if ROOT == out or ROOT in out.parents:
         ap.error('use a new scratch directory outside the repository')
     out.mkdir(parents=True)
-    initial = media(a.image, out)
+    initial = media(a.image, out, a.case)
     disk, screens = boot(out / 'write', a.model, initial, [(1400, 'FATFAIL'), (2300, '')])
     print(screens[-1], flush=True)
     before, after = map(raw_image, (initial, disk))
-    match = re.search(r'X2 CF=(.) AX=(....) FAT=(..)/(..) INT24=(..)', screens[-1])
-    if not match or match.groups()[2:] != ('06', '03', '01'):
-        raise SystemExit('required FAT retries and INT 24h Fail not observed')
-    if match.groups()[:2] != ('1', '0005'):
+    match = re.search(r'X2 CF=([01]) AX=([0-9A-F]{4}) FAT=(..)/(..) INT24=(..)', screens[-1])
+    expected = ('00', '00', '00') if a.case in DISK_FULL else ('06', '03', '01')
+    if not match or match.groups()[2:] != expected:
+        raise SystemExit('unexpected FAT retry or INT 24h counts')
+    if a.case == 'chain' and match.groups()[:2] != ('1', '0005'):
         raise SystemExit('expected write error 5 (access denied)')
+    if a.case != 'chain' and match.groups()[:2] != ('0', '0000'):
+        raise SystemExit('expected zero bytes written on allocation failure')
     # DOS marks the SFT dirty before the failed lookup. Only this file's
     # modification time and date may differ on close.
     root = (FIRST_DATA - ROOT_SECTORS) * SECTOR
@@ -88,17 +109,25 @@ def main():
     if before[:stamp] != after[:stamp] or before[stamp + 4:] != after[stamp + 4:]:
         raise SystemExit('failed write changed the disk beyond the timestamp')
 
-    disk, screens = boot(out / 'reboot', a.model, disk,
-                         [(1400, 'ECHO APPEND>>' + FILE), (2150, 'CHKDSK A:'),
-                          (3300, 'IF NOT ERRORLEVEL 1 ECHO X2CHECKOK'), (3950, '')])
+    start, payload, _ = CASES[a.case]
+    free = TOTAL - FIRST_DATA - (start - 2) - len(payload) // SECTOR - 1
+    commands = ['ECHO APPEND>>' + FILE, 'CHKDSK A:', 'IF NOT ERRORLEVEL 1 ECHO X2CHECKOK', '']
+    if a.case == 'exhausted':
+        # The D6 regression had no chain to undo. Free the padding only
+        # after verifying that the unsuccessful write left it intact.
+        commands.insert(0, 'DEL PAD.BIN')
+        free = len(read_file(before, 'PAD.BIN')) // SECTOR - 1
+    timed = [(1400 + i * 750 + (500 if i >= len(commands) - 2 else 0), cmd)
+             for i, cmd in enumerate(commands)]
+    disk, screens = boot(out / 'reboot', a.model, disk, timed)
     print(screens[-1], flush=True)
     raw = raw_image(disk)
-    if raw[1024:3072] != raw[3072:5120] or read_file(raw, FILE) != PAYLOAD + b'APPEND\r\n':
+    if raw[1024:3072] != raw[3072:5120] or read_file(raw, FILE) != payload + b'APPEND\r\n':
         raise SystemExit('normal append failed after reboot')
     if ('CHKDSK A:' not in screens[-2] or not screens[-2].endswith('A:\\>')
-            or not re.search(r'^ +582,?656 ', screens[-2], re.M)
+            or not re.search(rf'^ +{free * SECTOR} ', screens[-2].replace(',', ''), re.M)
             or 'X2CHECKOK' not in screens[-1].splitlines()):
-        raise SystemExit('expected CHKDSK to report 569 free clusters and return to the prompt')
+        raise SystemExit(f'expected CHKDSK to report {free} free clusters and return to the prompt')
     print('PASS', a.model, 'check CHKDSK output above')
 
 

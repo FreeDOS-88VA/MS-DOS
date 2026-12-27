@@ -73,7 +73,7 @@ DEVFCB  LABEL   BYTE                    ; Uses NAME1, NAME2, combined
         I_am    CLUSSAVE,WORD           ;
         I_am    CLUSSEC,DWORD           ;>32mb                                  AC0000
         I_am    PREREAD,WORD            ; 0 means preread; 1 means optional
-        I_am    FATBYT,WORD             ; Used by ALLOCATE
+        I_am    FATBYT,WORD             ; Reserved to preserve DOS data offsets
         I_am    FATBYTE,WORD            ; Used by $SLEAZEFUNC
         I_am    DEVPT,DWORD             ;
         I_am    THISSFT,DWORD           ; Address of user SFT
