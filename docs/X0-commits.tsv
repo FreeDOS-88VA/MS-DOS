@@ -1,0 +1,316 @@
+commit	class	areas	subject
+563e38ca3b4cfcfeabfe58df980d85779c5d7039	mixed	LICENSE.md,asminc,boot,commands/Makefile,commands/append,commands/assign,…	initial
+0ea72ff4d349afcef74e89e6a192643aa5386fc0	mixed	asminc,commands/append,commands/assign,commands/chkdsk,commands/comp,commands/debug,…	initial
+07426236b0c9efadb747d370bc29f46120756e96	housekeeping	sdk	initial
+8388c5f8a0a8c018d285ed1c581e4b9457190f27	mixed	boot,commands/append,commands/assign,commands/attrib,commands/backup,commands/chkdsk,…	initial
+dd21631bf2e768d8c5f2f6475f7f2740f3e987d7	housekeeping	sdk	initial
+b7c24fb717fa7d7537e80b480c64be5ed1db5488	mixed	asminc,commands/command,commands/diskcomp,commands/diskcopy,commands/graphics,commands/select,…	initial
+6da4b02578df72b141e8891650c103bf61d5f955	mixed	.gitignore,asminc,commands/append,commands/chkdsk,commands/debug,commands/fastopen,…	initial
+82deb2294c06f5037e47d1a10798e752cc966a05	housekeeping	commands/nlsfunc,commands/share,common,msdos.cfg,msdos40-rebuild-plan.md	initial
+9d1f412ecf5b6f0fbfee7b2ec00b27cc8db97af5	housekeeping	commands/Makefile,common,kernel/Makefile,mapper,media,messages,…	build progress
+282342bfd2664eaeb0bf5821c945b9656ae2e2ba	housekeeping	.gitignore,commands/Makefile,commands/attrib,commands/backup,commands/chkdsk,commands/debug,…	build system
+07ef0914232fe250da29828a60276698d06fc7b2	housekeeping	.gitignore,commands/Makefile,commands/select,kernel/Makefile,kernel/ansi,kernel/country,…	build system
+23106c354b430d128042f1f6099eeadd710b6d8d	mixed	commands/command,commands/fastopen,commands/format,commands/select,kernel/bios,kernel/display,…	4.01 patching
+90aacf4f2770e074b0383a8b78bf2fb2da9345c4	housekeeping	.gitignore,commands/Makefile,kernel/Makefile,kernel/memm,media,msdos.cfg	build system
+872865a6872710b1b509fb80b1f6a083444692de	housekeeping	.gitignore,commands/select,cpy.bat,kernel/driver,kernel/printer,kernel/xmaem,…	build system
+4c6f58cfce352bf58779fe07ebb7f15e4f4744f0	housekeeping	select.dat	build system
+1b1bc3971c2d5cde506ff02897dcce50943e8e8c	housekeeping	.gitignore,media	completion of 4.01
+80c62be43201a1983c75dd3db4c3d60bda17eef6	housekeeping	.gitignore	add tests
+3db336a6795131f184ccf977a1af562500eddf3f	housekeeping	.gitignore	completion of 4.01
+b4648be0a4096464e9ce5e6d59b75985e9b4c8b8	mixed	commands/graphics,kernel/dos	PD0255 addition
+c015db406d7e47c463e8f19a8ec61a020e180416	PC dependency	kernel/ansi	IR80263 addition
+cb7fa08c6dd2f4debc3ea96b9592f9cd78d30874	housekeeping	README.md	update companions
+2e12b21e72c7676eaf73ad1d58355673c8f7c68b	feature	.gitignore,common,kernel/dos,media	added basic command line editing
+a04b1749b755e98fcc68c8d77d5fbd9dbd67f3b7	housekeeping	.gitignore,media	cleanup
+3a955fc883bc695022c5c17fcf18dad0abeb79bb	feature	commands/more,msdos.cfg	more with file parameter supported
+2b29eb34fb3032a37c2a5b36b7cc9f32f1fc3366	housekeeping	extra	external commands added to distribution
+bba85ca0644d0f6f4f2913302af075bc32842649	VA excluded	.gitignore,asminc,commands/command,common,kernel/bios,kernel/dos	added umb support and allocation as well as loadhigh
+d86ee8c2bd62fedfd5056d4f9634d80e9205888d	VA excluded	kernel/bios	allow buffers to umb
+9394288b6ac8a7feddad9e63f3fd35f1a07860db	VA excluded	kernel/bios	allow files to umb
+ad9def94c10fe459d6901a4048e419524604940e	VA excluded	kernel/bios,media	added devicehigh
+4742fa58fa29d55b4b48ab84108c4c32dd952cdc	VA excluded	commands/mem,messages	extended mem (umb/xms)
+ea4250c533fff03e6424d4590256e3d893f09ea6	VA excluded	kernel/bios	added shellhigh
+8d4a4829c3bb919a0158ed4e7460c722e35a7b6d	VA excluded	commands/mem,kernel/bios	added lastdrive to umb
+a5d70bb62378b71162d7fe4f1d307ad4ec0fb566	VA excluded	kernel/bios	added stack to umb
+a4376cf6247c93581a4dc00e423637c7fc53515d	VA excluded	media,umbs	umbs added
+485d718aee098516abadd283956c05115cd80de6	mixed	commands/mem,kernel/bios	code review and doc
+75d9f72f948281d8a6864391676980347ce2f1bd	housekeeping	README.md	code review and doc
+71faf1413862629f6ca90c091a3569007ebe44fb	housekeeping	README.md	Remove command table from README.md
+2da834d43752ae941c758fe69194e4b75be46b80	housekeeping	README.md	Update README to clarify distribution details
+52b2055d89404e3750f52fa72a6b4d112f551e1e	VA excluded	commands/command,kernel/bios	move environment and fcbs to umb
+5c0d59606caee6d28c8d9644f99ad0b3ed423da5	286+ excluded	.gitignore,asminc,commands/mem,kernel/Makefile,kernel/bios,kernel/dos,…	first phase hma support
+cb3e2e3d7b62c7a7cdc23c717dec35d821db0f9a	286+ excluded	kernel/bios,kernel/dos	second phase hma support
+121e24c4eef7d8483bef49bba874f81568ebf68c	mixed	kernel/dos,umbs	review hma support
+56046f4bb86c9d567f0c9fd6c87c5601b63412e7	8086 fix	kernel/dos	fixed exec.asm last byte off
+ba467bd40ec446ec595487dbdbdba7d67029f6b7	housekeeping	extra,inject-pce,msdos,msdos.cfg	cleanup
+471aff9e82141bb8e36b10f575e200d3af57c49f	housekeeping	images	screenshot update
+938249bd4535b8183dd363d9ffdc784393b8350b	286+ excluded	kernel/bios,kernel/dos,messages	third phase hma support
+3ea4024f40d58893f1e7ce9f94e360749d66bfb3	286+ excluded	kernel/bios,kernel/dos	fourth phase hma support
+c5e3b0b202901d06e44dfa19f9683a160992db24	feature	commands/command,commands/comp,messages	commands enhancement
+14d197818878694ab0c9294ac4636d07baffd640	feature	commands/command,commands/mem,commands/xcopy	commands enhancement
+67ca693429b9a5c9704fc5896b6c690377d76312	feature	commands/command,commands/mem,commands/more,kernel/bios,messages	commands enhancement
+1dd1ef4066241f04348f334d9d6d884803ea43f3	feature	commands/command,commands/diskcopy,commands/find,messages	commands enhancement
+3af5985bf14b1d277814615ec80ffbf92d1e806a	PC dependency	commands/Makefile,commands/fdisk,commands/format,commands/loadfix,commands/restore,issue-10.md,…	commands enhancement
+66b2835e94dbaf836ac0e581fb615b0484b89bbe	housekeeping	README.md	cleanup
+28a2a44d4bdf8a9faf7753d82c044a3d95413de4	housekeeping	README.md	cleanup
+e2dd9e219add47c13725f9719cfd2b4d9c242f40	feature	commands/loadfix,messages	add loadfix command
+ba048a56ee30c0349733e088fb3338ed32dfb211	VA excluded	commands/Makefile,commands/filesys,commands/ifsfunc,commands/select,kernel/bios,media	Remove IFS utilities and CONFIG.SYS IFS loading
+e4109a0f34e34a8aa7ff9e38b509faf9331124c3	VA excluded	kernel/dos	remediate IFS
+1b6a21e5867922a948b99e5fb1ee620af1513373	feature	commands/Makefile,commands/deltree,commands/move,media,messages	added delete and move
+ec6ba14b99a0050ebf233e971d4b8e7688b58331	VA excluded	asminc,commands/share,kernel/dos,media,messages,sdk	added dev floppy
+ab95ecb4ad314c1d09c65d8b693b1d6eb00052e3	feature	commands/Makefile,commands/help,doshelp,media	help phase 1
+b66bc3d3e5da459dd0c208bd057516e5256aebde	VA excluded	commands/command,commands/share,doshelp,kernel/dos,media,messages	ifs remediation phase 2
+d27a5f9b82ab84be8962505cf6fe41a9155bd8f1	8086 fix	commands/help,doshelp	fixed help
+72042f1b2ca46c86094f502c8bd5bde1128158e9	8086 fix	commands/deltree,commands/move	deltree/move code review
+56f3473fe4f2941db87a172f3b289bd7aba03052	feature	commands/help,doshelp	clean up help
+7f5377e11fffbe8660ae9eefbb3c436d2881e077	286+ excluded	kernel/bios,kernel/dos,messages	new round of hma
+0d8c23c8e829317294dcdf897a5808b3998087b5	PC dependency	commands/select,doshelp	adapted select to new commands
+0f5d50ddef960eaf4e6deb466560fcf5e5009e30	housekeeping	test	test reliability of hd formatting
+ef27ad6c55a9eb889f29e81bbe20cc11ed346c88	housekeeping	images	screenshot refresh
+d091a9f9d59132fb5c531b82fef8b21d87a23157	feature	commands/debug,doshelp,messages	implement debug help
+b97151c63e5c549262efe462a2a78a6901187aec	feature	commands/debug	added debug help
+00564d8210b21be29774b50083104eadb9d690bf	housekeeping	README.md	fix gaps in README.md
+d97b553ac93c672f0e91f0c1e25eafd9ef7367f9	housekeeping	test	fix move test
+a954302be637ef95cc3ac5e812fcc71762f615ee	mixed	asminc,commands/attrib,commands/backup,commands/command,commands/restore,commands/select,…	better y2k posture
+e745a92ac7acde51826a691c85f85a51d6a11e29	housekeeping	README.md	cleanup
+30ed920a8de6872a21931ac43f656693908d873d	feature	commands/attrib,doshelp	fixed attrib to be compatible with dos 5.0
+3caf07c1e858f4d696e72af8e607dd9b07aa9d16	286+ excluded	commands/mem	fix performance of xms
+3fe7b62828ac96663f26cb2cfa1dff0e5dba3115	PC dependency	commands/keyb,doshelp	added /E to keyb
+d296a70f5c7112141ce6c270f8e14ae68b04d842	housekeeping	doshelp	cleanup
+4d59802dffb50dabc8d1c9b3fc0a2ef463b919ec	mixed	asminc,commands/chkdsk,commands/command,commands/mem,kernel/bios,kernel/dos,…	minor completions for mem and dir
+c07644febd2e4adf65225437c12368e1caa5d791	8086 fix	asminc,commands/chkdsk,commands/command	chkdsk fix
+8fa17f0a88e9603ae25e7fd735ea0b2373528f4c	8086 fix	commands/command	fix display of dir in /w format: [dir]
+a017b8efbbe385974b94dd448c238470a1d8c436	VA excluded	kernel/bios	force umb shared if dos=umb defined
+30573719f3e7e9ac0dfe4ce65c33e7b97100207e	housekeeping	doshelp	fixed content
+258d757d6f22dacb005672423d8b1a1d4d29a725	housekeeping	README.md	Update README.md
+ec150fabaa4ecaa7036cc97f0a31ca64b76b4e51	mixed	asminc,commands/append,commands/assign,commands/attrib,commands/backup,commands/chkdsk,…	added /?
+3665bf586ce7aa443e95165251b8efae2c7de065	housekeeping	commands/chkdsk,commands/format,commands/sys,commands/tree	fixes to help
+7d69b3152969d8c8ed66e66e702b9e5345254620	286+ excluded	kernel/bios,kernel/dos	new hma phase
+4aae5ab32c2bf457ab4cbf94025b1f0c41ebf54b	housekeeping	test	new hma phase
+34d5f9ea72ba2de7fd082c058c50c24591a8df9b	286+ excluded	asminc,kernel/bios,kernel/dos	next hma pass
+e9cf6606cc936a3256ec0fe15ebdbf5173682099	housekeeping	issue-10.md,issue-12.md,issue-9.md	cleanup
+3b1fed0ec28fe8eb069142a20e2b382c1ca12f22	PC dependency	kernel/bios	bug fixes: io.sys boundaries and overflow
+62f36e62c89ff5fa0049b4899ed9e40b9441529a	286+ excluded	asminc,kernel/HMA.md,kernel/bios,kernel/dos	fix relocation approach/DOSCODE
+82e19870b6ddaae3f339234408b5c90010e89ea1	286+ excluded	kernel/HMA.md,kernel/bios,kernel/dos	switch HMA to DOSCODE model
+6b24f85ccf384736d987e5f0d07aa7d59cf4c7d5	286+ excluded	asminc,kernel/HMA.md,kernel/bios,kernel/dos	fix relocation approach/DOSCODE
+035d6c95bcd4eaa21ae52f0ab2dbe471193496ad	VA excluded	kernel/HMA.md,kernel/bios	support for umb loading
+7f4793084ba02c9414b003481515245b107d1e53	housekeeping	images	refresh screenshot
+481cb167aa566ed5f0c03428b78ba880011c4b67	housekeeping	README.md	Update README.md
+9f5cf93a47ff0f2dc4f116d665a1e25326c9b102	8086 fix	kernel/dos	fix command recall not to store blank last command
+ad3ea2213d242cae72c4fe8ce0caf528f3ba1818	housekeeping	merge	Merge branch 'main' of github.com:tsupplis/msdos40-hacking
+6e08dbe0aaa39cefcec918bcd98c0e19581080e7	housekeeping	README.md	Update README.md
+4c847126d80a51929b8773a3c2fc83621489fdd6	8086 fix	commands/REVIEW.md,commands/append,commands/assign,commands/attrib,commands/share,doshelp,…	command code review
+a4c687c77d7c8a39eb9cb3e1f518652f0d0f387a	286+ excluded	kernel/HMA.md,kernel/dos	new HMA improvement
+c45dc4fb9674dddbc50787a2547d9fc6e5087dec	8086 fix	commands/REVIEW.md,commands/append,commands/assign,commands/attrib,commands/command,commands/edlin,…	command review fc, tree, edlin, append, assign, attrib
+53b6c96f0dc8029484b3a22a51addef89e31930b	286+ excluded	kernel/HMA.md,kernel/dos	hma move of parse
+cf83e1c7b88df17c896eeeb8a8f4ac7aa553fcab	286+ excluded	kernel/HMA.md,kernel/dos	hma move of time
+6a11555adc9798159ab5fedc1387ce8e655c6012	8086 fix	commands/comp,doshelp,messages	comp review
+7d0b3bd855d2e57dbd9e6de27d30867837cd051a	8086 fix	.gitignore,commands/command,messages	fix dir /w to be in line with dos>=5.0
+61a37d2792a5dfc67cd417d7eb6794004f23e6c8	8086 fix	commands/REVIEW.md,commands/deltree,doshelp,messages	fix deltree issues with subst check
+6bffcb64ac1247447f27740a583796712277397e	VA excluded	doshelp,kernel/HMA.md,kernel/bios	added allocation flags for memory BUFFERs, FCBS, FILES, STACKS
+783f0fb556cb0640940edfdf67ed39a0764f8f2c	housekeeping	README.md	Update README.md
+70b5fbc375fb2d809e99a2aa02283daa66ca71ff	housekeeping	README.md	Update README with version tag 4.01N
+a705a06e97d11f38d874ddfda17fefacca23f303	VA excluded	kernel/Makefile,kernel/umbs,media	reorg of umbs
+14a13fbbcf2f41c935f654a6bd44d636348c53d1	286+ excluded	kernel/HMA.md,kernel/dos	move DEV to hma
+f57e2dec91993b2e2dc2740d622f93e600982b97	PC dependency	commands/diskcomp,commands/diskcopy,messages	Fix DISKCOPY and DISKCOMP error handling and geometry checks
+fb8c489ce38c7f4cfa1958d0c8827cf0b29ffcc7	8086 fix	commands/deltree,commands/label,commands/move,doshelp,messages	Review of Label, Move and Delete
+aa46f1d12a0b4977c4f9ffbc6177960a878bfe09	housekeeping	commands/REVIEW.md	Fix DISKCOPY and DISKCOMP error handling and geometry checks
+afd2f565fe16638552864549448c672d08e430cf	PC dependency	commands/fdisk,commands/format,commands/select,kernel/bios	implement 1-8 disks, issue #23
+793d8b7ece617b055f601bf93f717a7ac9073435	mixed	commands/REVIEW.md,commands/fdisk,commands/find,commands/format,commands/sort,commands/sys,…	command review: find/sort + fdisk/sys/format extra fixes
+c35ac48921409d8a1027951de809c6e641ba0d5a	PC dependency	commands/command,kernel/bios,messages	implemented #24
+3401fff51f3d03e0f1226dffa1c50779b53acc4f	housekeeping	README.md,images	cleanup
+74d51a30d3ff582467c9ba009fa6a78501137179	housekeeping	README.md	Update README.md
+05607135a616ed3bd06e2acc04e62e9fc0c9fd7f	housekeeping	README.md	Update README title for clarity and detail
+89b8684cd41133104df9a7712e7b343867bd1e2b	mixed	commands/REVIEW.md,commands/chkdsk,commands/exe2bin,commands/fastopen,commands/mem,doshelp,…	code reviews and implementation of #22
+60f83cf66d3ec421cc0f66b86d22f3c64c334359	mixed	commands/REVIEW.md,commands/chkdsk,commands/exe2bin,commands/fastopen,commands/mem,doshelp,…	further reviews
+750eb5ec9b0996d690ca476c6eec8a8056d32b8d	286+ excluded	kernel/HMA.md,kernel/dos	Extra HMA step
+c81fbb2111f55921fc12d81888ab37e8161c4b20	housekeeping	images	refreshed screenshot
+e35e94b7e18d5661ff87f2f04743548a8f726c72	housekeeping	README.md	Update README.md
+e367303cef0e85dc34ce8cd41c34afef7b4a5609	housekeeping	README.md	Correct version number in README.md
+680764168974e72adc63ffd52399fa843241254d	housekeeping	README.md	Update memory details in README
+0724caa162b72494e4631c1aac1e4b15f3003007	housekeeping	commands/REVIEW.md,kernel/HMA.md	change reference to 6.22
+fad3796b8c2af563ef3cbf19d67164dbf611f7bd	housekeeping	README.md	Update Stability goal with progressive review note
+e7a78fe89be9fb780d4477ccf87a4ae64d343111	housekeeping	README.md	more doc on enhancement
+f0ca6ca0c44c8711fc0c7cd07783a4db3d95857f	housekeeping	merge	Merge branch 'main' of github.com:tsupplis/msdos40-hacking
+895b23a28d13519ae3422eb3fb34f594d224b6b6	housekeeping	README.md	Add note about review driven fixes in README
+579b5b9cb16d5ddeb60646c68e26e40e3451ae95	housekeeping	README.md	added license terms for umbs
+33b0e6d89991f095a305403d235cc022604f44ad	housekeeping	README.md	Fix Y2K capitalization in compatibility section
+40926227ea62f66cd251584540c85378bd51d411	housekeeping	README.md	Fix markdown link formatting in README.md
+1c66ef24dd41191a6cec9146ecc05a8bdb64f7dd	housekeeping	README.md	Update README with corrected gwbasic version reference
+35006e922f91f49466a2a84054f5be89f587cc87	housekeeping	README.md	Fix formatting in README.md memory section
+957b63c9a696125b1966e3e1069094f2a07db010	housekeeping	README.md	Update README to include open-source project details
+edbf0524647bc6e4bc5c4175a61972423bb3ab09	housekeeping	README.md	Enhance README description for MS-DOS 4.01 project
+d8a7c59d38ab91314a7b530f639e980cb20d1879	housekeeping	README.md	Clarify project as permissive open-source
+dd733c135631af4811b180732a764d4eb52a1042	housekeeping	README.md	Fix minor formatting issue in README.md
+dcf534f7a03dd0aa0f8e7aac4675b89d77f3e412	housekeeping	README.md	Fix formatting for gwbasic placeholder reference
+6d8b37ba4d8d4c8c40c95dc9d80d3756d97e413b	housekeeping	README.md	Update README to clarify text editor and gwbasic
+0819140a370b92901648bec55613ac10fdaa9745	286+ excluded	kernel/HMA.md,kernel/dos	further HMA improvement
+1444721732eeecfeac40ebd695ebfec61fc523ee	housekeeping	README.md	adding gwbasic
+6f7d025899353b84bf739fc4aee95c10d26f9e03	housekeeping	merge	Merge branch 'main' of github.com:tsupplis/msdos40-hacking
+377932d349d86de567927976e3eeb1e4aaa31770	VA excluded	gwbasic	first version of gwbasic
+5eefff772414856b3f654f5cbf1cc6ef67e86f1a	mixed	commands/command,media,messages	first version of gwbasic
+cee4960459e433a11bfce2074d2bc0b9359564d0	mixed	commands/command,gwbasic,kernel/bios,messages	gwbasic maturity
+4bcb689742802ee13c769195a43655a1ff3c450b	VA excluded	gwbasic	gwbasic maturity
+2c41c32b9f6ff14dafbf35bcdc4c92c5b7b1cd6c	VA excluded	gwbasic	gwbasic maturity
+2a2a3ff74a61a65c46e50bef139aa05e315ee33e	VA excluded	gwbasic	gwbasic progress
+35a6aa6a8d15ee08d128d1578943adc24e9b4fa0	286+ excluded	kernel/HMA.md,kernel/dos	further hma fixes
+8960085a1d0e3ad9a3b6da2a00ff0cb130b87b75	286+ excluded	kernel/HMA.md,kernel/bios,kernel/dos	IOCTL in HMA
+53f2b966bb19b60061b638652c50f24ac05b719e	housekeeping	README.md,images	more screenshots
+01acc21416b706000902ae3e54f4ff45dc02f177	VA excluded	doshelp,gwbasic,media	remove mbasic, and progress gwbasic compat with 3.23
+e4c2d11d94d3feb9155e7804d7102f1313934424	PC dependency	commands/Makefile,commands/edit	added first edit
+798cf6695e5c1bb236640f0fe6596bb5293e3284	housekeeping	doshelp	added first edit
+ce78b3d54080dad4ae4dde19fe47c2318bcdfb63	VA excluded	gwbasic	gwbasic progress
+52b75cf96cfc2ebb02ea089cdda141873e49d2b5	PC dependency	commands/edit,doshelp	finally, editor part of the code base
+a73413f350b8ab6a42b772a9ba4ae1bafadc224e	housekeeping	commands/edit,extra	finally, editor part of the code base
+485482f710a7a1eb1587a52eb4d97e133295a642	housekeeping	doshelp	finally, editor part of the code base
+303d071bfdccfd7da7ab8be7ddfc583681a75965	VA excluded	gwbasic	gwbasic 3.23 regression progress
+d37fe573f06d5a8ecbfef845211694c73ab9885e	housekeeping	media	finally, editor part of the code base
+498eab655afdd3b0592cd684851885f583649b9d	housekeeping	README.md	Remove reference to CP/M-86 port in credits
+ca21ce5de9c384a4c98b296bc52d4cf794999d6a	PC dependency	commands/Makefile,commands/edit,edit	edit progress
+ce68d5b93a812b50e4e4ef01427555fce1874a1d	VA excluded	gwbasic,media	gwbasic progress
+dc630411f503c8308eeb542eb3e93a1bb15f5a6d	PC dependency	doshelp,edit	edit progress
+ee4f86d50a60b10ea93a472e7257a965f76b70fd	housekeeping	edit,extra,gwbasic,inject-pce,pce	cleanup
+dda971a3e877f8b59888aadd4c42a672d1a3073c	VA excluded	gwbasic	gwbasic progress
+ff8d2c2fe2e93db8851666bbbd14a8d10a892fa0	housekeeping	test	progress on gwbasic
+bf8545d3c650f2e73e58777b5da5afbb5454b772	PC dependency	edit	added search replace
+b7ff81ff4607a3a0540993abf77dfb95db0a98ca	housekeeping	README.md	add credits
+fc82596b06fc7b240d632ef11ef9d7bb625070f0	VA excluded	gwbasic	gwbasic 3.23 regression
+d4c17899e7373ad19c22463af79fec1cf554c945	PC dependency	edit	edit review
+eddd600581ef44182a594945700a7d388d995abc	housekeeping	README.md,test	completion of new editor
+e12bb5ac5aec9b0d3c89f8d068b1014ecf03af15	286+ excluded	kernel/HMA.md,kernel/dos	further HMA progress
+47fefc2e1bea82a2e90a4850a61388a4015cea0c	PC dependency	edit	further refinement of edit, better search navigation
+d24f378a6804c4dec55ff22ac1010bb3c4c708c8	PC dependency	doshelp,edit	further refinement of edit, better search navigation
+f45c04b8817e5fc0777de4ac0ce147a5bbf134c8	housekeeping	test	further refinement of edit, better search navigation
+ffe876e2339825e2c15e1ddb5cdc38be08bdd310	VA excluded	gwbasic	gwbasic 3.23 regression
+bc8161bfc75ab5f2dad6792d457c9ccf1b27b691	VA excluded	gwbasic	gwbasic 3.23 regression
+018fbbfb57e1355beae5da527cb27ad8a2429ee1	286+ excluded	kernel/HMA.md,kernel/dos	further hma improvement
+9d6ba9f808d8eaa13f09669f735470efdd08a174	286+ excluded	kernel/HMA.md,kernel/dos	hma progress
+75746d970679b17d18ab5e9573230cb840f94a20	VA excluded	gwbasic	gwbasic 3.23 regression
+7df8b12f28b4056a016d469c28c5c32cf2222b12	PC dependency	edit	edit performance improvement
+449937f4915518f06307766922adac8ca25c7ef5	286+ excluded	kernel/HMA.md,kernel/dos	hma progress
+270321a7502afc60115bb8e712b9e63aa119cc93	housekeeping	test	hma progress
+cbb568741b13cde7c5645b3fe58c80f0cad0a071	mixed	asminc,doshelp,gwbasic,kernel/bios,kernel/dos,media	progress on gwbasic and added fastfree
+407f8845ebd1e9a60251705b0e99b2bdaad5a08c	VA excluded	gwbasic	further work on 3.23 equivalency
+11f446a68225899fb5672eb28f0aa620f106169f	housekeeping	Makefile,test	further work on 3.23 equivalency
+6cabc421808cfa8d18c12c7b3d67e9558cb0389c	VA excluded	gwbasic	progress on gwbasic
+e01c0fe1b694bfe0e2c573e23406065171b67875	VA excluded	gwbasic	progress on gwbasic
+ffd2132578f192e3ccf15ecb6d0b2b524710899f	286+ excluded	kernel/HMA.md,kernel/dos	further hma progress
+b15c41019f7f7fc4646fd943c20a146a813d5894	VA excluded	gwbasic	further hma progress
+d82e9d8961bcdb7e38189dc95e72dd732c5b958b	VA excluded	gwbasic	further gwbasic progress
+efd7fc99e261feeb0fca6fb4cb0733d60cd496e0	VA excluded	gwbasic	further gwbasic progress
+471bf1fe66829addf353eda95c8e8b1dcc3f39b7	VA excluded	gwbasic	further gwbasic progress
+e3efb69674a7499405ab9e77f32d24455843b7e8	VA excluded	gwbasic	further gwbasic progress
+e04bda4e5295177b11ad1186e0d10985318b7d41	286+ excluded	kernel/HMA.md,kernel/dos	further HMA move
+65048e386d54602655102c3b19d762a7c46fe9f2	VA excluded	gwbasic,media,msdos	gwbasic regression towards 3.23
+bfef7eb0c7cf5ac1f0b190b505151cd0ab34dfd4	housekeeping	README.md	Update README.md
+3f5e5f31962233024e846b8b7eb992e598901521	housekeeping	README.md	Clarify distribution references in README
+38da2fa6a0ccf67bc4662794a7267220ac0c3d8d	housekeeping	README.md	Simplify gwbasic entry in README
+7e22892888c9496ee9e831e175c3b6948769c51f	housekeeping	README.md	Update README with dosbox-x testing information
+c9d30c341c411268707b4d43ccc8be022e82f3fd	VA excluded	gwbasic	fix gwbasic files
+e0d3b4030e195230b08c0f1e98531648bf9259b1	housekeeping	test	fix gwbasic files
+132df6839d2eb9cb7d71faa1010bcffa59719dc8	VA excluded	gwbasic	fix gwbasic files
+cf7540af2a2a4789f8c6d0ad67c7d5587b1c7ea2	VA excluded	gwbasic	fix gwbasic files
+4b073a70f75c613250679022a9dcd87b21833829	feature	commands/command,kernel/bios	DOSCFG -> DOSCONFIG
+7f29666ccd53a2002354c3a529652411a397cd0b	mixed	commands/REVIEW.md,commands/help,commands/join,commands/loadfix,commands/mode,doshelp,…	review loadfix, join, help and mode
+059be02afdd4a348ca5f45fa67438f5cf4624046	8086 fix	commands/REVIEW.md,commands/join,commands/mode,messages	review loadfix, join, help and mode
+66dcf77e9cb1b3bc8088684e1e761b49c37ca75f	PC dependency	edit	line wrapping in edit
+7fa3e4d5d214ff68fcc6a5be1482f28ad236200b	PC dependency	edit	review loadfix, join, help and mode
+5488c70007b79cf56df2dfdf8fc816ff083f17a2	PC dependency	edit	review loadfix, join, help and mode
+e68b1635a5b0797d7be4b9aeaebdabb7479fd2b4	housekeeping	media	add licenses to distribution
+3a63cbb9f5307b02828e27bef59ef47ad6084f81	286+ excluded	kernel/HMA.md,kernel/dos	new HMA relocation
+ed60c9cf9a198bf470bbb7dbea6a06f25cdc2f4a	PC dependency	commands/REVIEW.md,commands/graftabl,commands/graphics,kernel/display,messages	review of graphics, graftable and display.sys
+cf6efd21073c4320cbb81efa7a5c230bc57b5489	286+ excluded	kernel/HMA.md,kernel/dos	new HMA relocation
+490ef96e635edc6c3c34dc72703aea4f0a183d85	8086 fix	commands/REVIEW.md,commands/debug,doshelp	DEBUG review
+c1fcefff90547f97ed04c21ca3a9244cb041f938	mixed	kernel/dos	fix warnings
+43f1d1938286d243da8440afed1099b24d6a449c	housekeeping	commands/command	fix warnings
+f6ddd4e51e13685feeab45fc1b74a97802033981	VA excluded	gwbasic	fixing symbol names
+ed4018802162e015e458af4941cddfb8f0f781b0	286+ excluded	kernel/memm,kernel/ramdrive	fix assembler warnings
+c31dcfaa82b7463bb461d701ba70ce45f77722b1	286+ excluded	doshelp,kernel/himem,kernel/memm	EMM386 now uses XMS as a provider
+3eecee38566885489b469ef497850982e55b9add	286+ excluded	doshelp,kernel/memm	EMM386 support for umb
+3bcb40b8f824fc29545293f4688c00050d25921c	286+ excluded	doshelp,kernel/memm	Support for EMM386 NOEMS
+bac63832c2db159b5c02aad2552fe44c6afca62b	housekeeping	.gitignore,pce,pceconfig.sys	further emm386 testing
+c783913fd1b018ac8c5ccb21a6102de79f8772da	286+ excluded	kernel/memm	added conflict management with otger drivers
+cf35085eeb884408835ad1e906f101749bf4a958	286+ excluded	.gitignore,doshelp,inject-pce,kernel/memm,pce,pceconfig.sys	tested/fixed LIM 4.0
+03526e1364200ad8e58f7575e6a68f7887d8a3bf	8086 fix	commands/mem,doshelp	fix ems 3.2 support
+3e4d502d422db476dd6c1d7b8195e8bcb423ec12	mixed	commands/help,doshelp,kernel/memm	added vcpi
+c05ddeca68eba72d022a2094b69d10d266838d0b	286+ excluded	kernel/memm	added vcpi
+686d62d5cc23ccfb591d5a0a92942539de4a4314	housekeeping	test	added vcpi
+dddb6bf7c14baecf661d7a92b7df950a5f0e059c	housekeeping	README.md	Update README.md
+4674eaf3984904b2af4cd4433afd3c69764f92f6	housekeeping	README.md	Update memory availability from 615KB to 616KB
+defce3b13e2f4e07ef061e4f380515ca271c412f	housekeeping	README.md	Fix typo in README.md regarding deliberate choices
+2e8c312be42367ebc8a30afa69e038c58d8cc941	housekeeping	README.md	Fix typo in EMM386 functionalities description
+377e0b9b0ed995efa8e600490cafbb4e92b8d9bf	286+ excluded	kernel/himem,kernel/memm	move emm386 internal ems structure to xms storage
+7f5b2ade0e1f0b6af0fd376a2ba78b374e18cad5	286+ excluded	kernel/memm	reduced emm386 footprint
+ab269933f46e1969aa97c1b9c481a831145e1926	VA excluded	gwbasic	reduce further difference with gwbasic 3.23
+3b1c693b2cd5d99cd1f05041b8fba433cde71ebd	VA excluded	gwbasic	add double precision trigo functions
+40db5bdab0e14ca292d891bc38495913046b49b0	PC dependency	edit	fix help screen of edit
+0c1ca849aac34001691821806371982e5008e190	VA excluded	gwbasic	gwbasic full equivalency
+c72e2500fe45434d419217199d7dfa511b520345	VA excluded	gwbasic	closing 3.23 equivalence
+3838784e7aba04be670743316f33396e0a783017	housekeeping	test	closing 3.23 equivalence
+2d6ef70a422b43ad0af265cf3652b3719a72db89	VA excluded	gwbasic	close gwbasic equivalence
+200d23f02b04b48b2de0e9bd3401b9b76e3e2448	286+ excluded	kernel/HMA.md,kernel/bios,kernel/dos	hma increase
+49498ee19fd87d0897cf513712c13955f127c50d	housekeeping	test	fix false regression on edit help
+8909410aff735290248869a1adcdabd0300ff0dd	feature	commands/REVIEW.md,commands/debug,messages	debug review
+7f6dc1b68041195a6fccd28df44e05c59c44b748	VA excluded	commands/REVIEW.md,gwbasic	gwbasic review
+511f624d21d836b46a08d4c6d453156e1e519065	286+ excluded	kernel/HMA.md,kernel/dos	hma increase
+694c1495504f4917e674d3e8d42e065c571fb0c3	VA excluded	gwbasic	gwbasic last fixes after review
+a399d4dc6ba7e08381dea9be592307e176d95830	286+ excluded	kernel/HMA.md,kernel/dos	hma increase
+b0233ee4b4c9faecc9654901a5b20705b7e00a88	8086 fix	.gitignore,commands/REVIEW.md,commands/backup,commands/restore,commands/subst,doshelp,…	review of backup, restore and subst
+cca368c48c0c61a80d2b88d0cd5bed2b47a05134	housekeeping	commands/REVIEW.md	review of backup, restore and subst
+ffa86da47006abe9925a74b08744a9396f29e7a2	286+ excluded	kernel/memm	emm386 memory footprint reduction
+65068ae26493fc8a0467b2210af21249587864d1	8086 fix	commands/REVIEW.md,commands/backup	review of backup, restore and subst
+93391a8eb0016e6b8baab39001475063d9f09eab	housekeeping	commands/REVIEW.md	review of backup, restore and subst
+119ce3fd0496c3a153d0eedfab939c83099d6dd3	8086 fix	commands/REVIEW.md,commands/command,doshelp,messages	command review
+11bdd5ed7ac379153d15196ee906ec3f4ad894a4	8086 fix	commands/REVIEW.md,commands/command	command review done
+a77e179ec39441880bedc7fd0d7f874eb2a393d7	mixed	commands/REVIEW.md,commands/keyb,commands/xcopy,kernel/driver,kernel/umbs	xcopy, driver.sys, keyb, umbs.sys review
+2ccd369fd6f0f21cac5b09726bfa4725a3ec5232	8086 fix	commands/REVIEW.md,commands/nlsfunc,commands/recover,commands/replace,kernel/country	reviewed recover, replace, nlsfunc
+e41875d25c2fb9ba8420283db8c9e7e9dbaf1d86	mixed	commands/REVIEW.md,commands/print,commands/select,commands/share,doshelp,kernel/printer	review of share, print, select, printer.sys
+8b4e6810cd597e3d558dba81391faca0b9a33ad8	PC dependency	commands/REVIEW.md,kernel/keyboard,media	review of keyboard.sys
+740b780021edfb79a29ab9086a6972976f1a78c3	mixed	commands/REVIEW.md,doshelp,kernel/memm,kernel/ramdrive,media	review of emm386 and keyboard
+8a865316cd0b03c140843c6a78d7bba89eb517df	PC dependency	commands/REVIEW.md,kernel/ramdrive	last ramdrive fix review
+1eae265119c05abda65e482bc3c42d34139b5555	286+ excluded	commands/REVIEW.md,kernel/HMA.md,kernel/dos	further HMA usage
+d12e13060b06b49d6902244758d272f0c2999e39	housekeeping	README.md,images	further HMA usage
+e3d202482afa2f6dedae220da15cfd3e828d967d	PC dependency	commands/REVIEW.md,kernel/smartdrv	smartdrv review
+0ce99eb31a3a7d3e1f77630e98c731184edc79f7	PC dependency	commands/REVIEW.md,kernel/smartdrv	review of smartdrv
+dcf847f36d6e5c0e76b7189b92c5a1ee4ae3fb4a	housekeeping	kernel/SETVER.md	added setver.md
+e8259f39f9e0fd2e2c4e9908c6db25d93b6f3f7e	housekeeping	.gitignore,msdos.cfg,rom	project cleanup
+62b989106980a7cf5032b0beeb07bbdb60b1c2bd	housekeeping	rom	cleanup
+9556781e4dd5fc131a5f21117b8a0591e26a4832	housekeeping	edit	edit commenting
+677c7c3dac4872b41983dc8d60444ae1df9654e8	housekeeping	edit	simplify doc
+135201c80721d7b70d68d24906a30299726d74ca	feature	asminc,commands/Makefile,commands/command,commands/setver,doshelp,kernel/SETVER.md,…	added setver command
+1cd7684b28bd06af6d98910c4008ef185fce6bed	housekeeping	README.md	fix main page
+e0eb4fe0e984b18ca142277fd6d337ce6e420e21	feature	asminc,commands/command,commands/setver,doshelp,kernel/SETVER.md,kernel/dos	added setver command
+72a3b992bf8d406a4de1faeeb7545ec0e82601d5	housekeeping	README.md	added setver command
+7b6af293d694a45184334d1d1eab21ee60e8effe	housekeeping	.gitignore	add zip distribution of gwbasic and edit
+d41721f44e7ec56a8c5d5b1dd60c4c065b62ff50	housekeeping	media	add zip distribution of gwbasic and edit
+385a3a3ba31b62c2a3554605e55ddbb0c37b2678	VA excluded	gwbasic	640x480 modes for gwbasic
+76bfed32a21e04dba45792e5a03fff6d9f9563ae	mixed	commands/setver,gwbasic	clean up and gwbasic demo
+c994febbbf1c2ecace43993058f133043035e7f8	VA excluded	gwbasic	cleanup
+a9f7a18fa180662c01166af4128dad3d38e48d07	286+ excluded	kernel/dos,kernel/memm	compat windows 3.1 standard and 386
+83e27e98fb8646e107b899b2bbd90dfc8ba11c3e	housekeeping	README.md	compat windows 3.1 standard and 386
+8b855b6d6c15022583e71f95804b4caea923a8c3	housekeeping	README.md	Update README.md
+b0d21d20062ab015ec15c211adddee1a3686e99d	housekeeping	README.md	compat windows 3.1 standard and 386
+8f5491afd3c71ba797522efd01aaf2007e096f78	housekeeping	merge	compat windows 3.1 standard and 386
+cd645f1584bd791fd29aef835df89ce178088b25	housekeeping	README.md	compat windows 3.1 standard and 386
+f14a148d1d499f3416998543a7ecabcc3a956204	PC dependency	commands/Makefile,commands/confview,media	add confview tool
+1517845792f0be34487dc1a9c33791f41f085072	VA excluded	gwbasic	miscellaneous extensions to gwbasic
+7d20dd4d98f6bc3274d8a89d3345777bfbdcdc5b	housekeeping	README.md	miscellaneous extensions to gwbasic
+73e5188d26afa67061d6aa57b8d7f9ab338b94b7	housekeeping	README.md	miscellaneous extensions to gwbasic
+917f567a4c705f50d2e1a0a3dae21f204f9dc2bb	housekeeping	README.md	miscellaneous extensions to gwbasic
+9dd3ab6a54343d2a6d72f660ffe976e016acaf7f	housekeeping	README.md	miscellaneous extensions to gwbasic
+3df1c31be70d16db3245eaaeafcaeaf8b6840c0d	housekeeping	README.md,images	miscellaneous extensions to gwbasic
+e74a2311a872fab4128b31be7d50cb3b6916feba	housekeeping	README.md	Fix formatting in README for GW-BASIC description
+f25be2f76455d76033cc0c9a9816c4d5ce829297	housekeeping	README.md	Fix spelling errors in README
+048eb760fb13044ff92ffc3e493c98196b519127	housekeeping	README.md	Fix typo in README about deliberate choices
+8310eb39e68e49d405a3614bb98043110fd9c405	housekeeping	README.md	Fix grammar in README.md
+9985a6b4d133ea12af701166fc10309c33f21a87	housekeeping	README.md	Update wording from 'roles' to 'targets' in README
+3a4630043055d11fd9557e59ef42b289ad4c9464	housekeeping	README.md	Update 'mem' command description in README
+0c005af0a749987f1ebcf08c79b72925b556fe1f	housekeeping	README.md	Revise README for improved project description
+810e47c8a8bfcdc826be986fc5cb056df1f72a16	mixed	asminc,common,kernel/bios,kernel/display,kernel/dos,kernel/himem,…	kernel review fixes
+5875ab84b2fbbafb46fa429902f5caec4ff7fa67	housekeeping	merge	Merge branch 'main' of github.com:tsupplis/msdos40-hacking
+070b38037440e3e05026c1e071fbc5198459c06b	housekeeping	kernel/SETVER.md	kernel review fixes
+3183fa7f1ca42988f3f3d4520c65eaaf2ea6c0f8	mixed	kernel/bios,kernel/dos	kernel code review
+fedd7976d7c18e95491ab6e7a6af2ba2955c3096	mixed	kernel/dos	kernel code review
+41ac2f4be978a00393aad954c644f8c9e3cfd118	8086 fix	kernel/dos	kernel code review
+fa033eed1530106f1d770ea879cf7f9d9fb2a053	mixed	common,kernel/bios,kernel/dos	finished overall kernel review
+ccdf9a81b1b0d615051f62385446cbb470845e10	housekeeping	kernel/himem,kernel/memm	finished overall kernel review
