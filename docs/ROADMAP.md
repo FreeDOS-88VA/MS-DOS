@@ -512,6 +512,20 @@ The builder writes `v4.0/src/CMD/COMMAND/VAREL.INC` (track `main` for
   pi first, then Claude subagents (pi hung or was blocked by the provider
   filter). NOT RUN: real 2TD hardware, VA3, ROM timeout injection.
 
+## Selected upstream changes for 8086
+
+[X0 inventory](X0-upstream.md) tracks tsupplis/msdos40-kernel at
+`ccdf9a81`. Keep the VA tree, BIOS, Japanese input and IFS/HOSTDRV.
+Exclude the upper and extended memory work, Windows support and GW-BASIC.
+Check each port against its source revision and measure resident memory
+on the same VA configuration before and after the change.
+
+- X1 checks the 4.01 and PD0255 changes already imported in B2.
+- X2 isolates kernel fixes, starting with FAT read errors during writes.
+- X3 evaluates external commands individually, including Shift-JIS paths.
+- X4 evaluates history within the VA line editor.
+- X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
+
 ## Follow-ups
 - F1 accepted 2026-11-23 (`docs/F1-small-fixes.md`): FORMAT /S (SASI and
   floppy) and SYS keep the source files' date/time; a 40 MB second SASI
