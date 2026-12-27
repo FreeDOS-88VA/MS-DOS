@@ -16,8 +16,9 @@ tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
 `make check`, `make dist`, and `make clean`.
 
 The VA port includes [selected fixes and MORE](docs/B2-dos40-bugs.md),
-[DELTREE](docs/X3/deltree.md), [MOVE](docs/X3/move.md) and
-[MEM /C](docs/X3/mem.md)
+[DELTREE](docs/X3/deltree.md), [MOVE](docs/X3/move.md),
+[MEM /C](docs/X3/mem.md) and fixes to [LABEL](docs/X3/label.md)
+and [ASSIGN](docs/X3/assign.md)
 from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.

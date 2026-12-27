@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 
-def boot(out, model, disk, commands, second=None, *, ram=None):
+def boot(out, model, disk, commands, second=None, *, ram=None, td=None):
     """Capture before each input line or tuple of vaeg keyboard commands."""
     sys.path.insert(0, os.environ['VAEG_QA'])
     from m75_scsi_harness import decode_screen
@@ -29,7 +29,10 @@ def boot(out, model, disk, commands, second=None, *, ram=None):
             *cfg, '--no-bkupmem', '--debug', '--nowait', '--frameskip', 'full',
             '--debug-output-dir', '.', '--debug-script', 'run.debug',
             '--fdd1', 'boot.d88', '--fdd2', 'second.d88' if second is not None else 'none',
-            '--2td-drives', '0']
+            '--2td-drives', '0' if td is None else '1']
+    if td is not None:
+        (out / 'td.d88').write_bytes(td)
+        args.extend(['--2td1', 'td.d88'])
     env = dict(os.environ, TMPDIR=str(out), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
     with (out / 'vaeg.log').open('wb') as log:
         subprocess.run(args, cwd=out, env=env, stdout=log, stderr=subprocess.STDOUT,

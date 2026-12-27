@@ -566,6 +566,9 @@ on the same VA configuration before and after the change.
 - [X3d](X3/label.md) fixes LABEL command parsing and redirected
   confirmation. It checks DOS write errors and attempts to restore
   the old volume label after a failed creation.
+- [X3e](X3/assign.md) fixes ASSIGN exit codes, FCB drive restoration
+  and resident environment cleanup. The resident size stays at
+  1,600 bytes. Native 2TD drive mapping is checked on VA2.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
 
