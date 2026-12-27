@@ -521,7 +521,7 @@ Check each port against its source revision and measure resident memory
 on the same VA configuration before and after the change.
 
 - X1 verified the 4.01, PD0255 and IR80263 imports in B2. Run
-  `python3 docs/X1/verify-b2.py /path/to/msdos40-kernel` in a full
+  `python3 docs/X1/verify-b2.py /path/to/msdos40-kernel --va-rev b656b4b` in a full
   checkout with both histories available. All ten patches including
   context match, and the ten VA files at `b656b4b` are unchanged since
   `42f6da9`. The negative control `--va-rev 42f6da9^` fails on DEV.ASM.
@@ -542,7 +542,9 @@ on the same VA configuration before and after the change.
   with 723,968 bytes free on disk and 504,160 bytes free in memory.
   FASTOPEN mid-extent truncation, the 64 MiB carry and physical hardware
   remain untested.
-- X2 isolates kernel fixes, starting with FAT read errors during writes.
+- [X2a](X2/fat-read.md) isolates the FAT read error in DOS/DISK3.ASM
+  from `810e47c`. This deliberately changes one of X1's ten files.
+  The remaining allocation and EXEC changes need separate tests.
 - X3 evaluates external commands individually, including Shift-JIS paths.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.

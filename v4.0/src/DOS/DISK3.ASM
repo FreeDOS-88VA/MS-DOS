@@ -206,6 +206,7 @@ HAVSTART:
 ;int 3
 	MOV	CX,AX
 	invoke	SKPCLP
+	JC	ACC_ERRWJ	; A failed FAT read is not end of chain
 	JCXZ	DOWRTJ
 ;;; 11/5/86 FastSeek
 	MOV	[FSeek_logclus],DX   ; delete EOF (FFFFH)
