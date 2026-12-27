@@ -354,6 +354,11 @@ as on NEC 3.3D (built-in GRPH codes 80h–9Fh, E0h–F7h from physical keys; FFx
 
 ## Release identity
 
+[R3](R3-release.md) checks pull requests and prepares a verified draft
+from dated tags. The VA branch is now the default checkout. The gate
+covers a fresh clone, the Japanese build, date validation, workflow
+lint, checksums and a byte-identical rebuild from the source tarball.
+
 R2 ([one-command build](R2-make-build.md)): bring the disk builder into
 this tree and produce the D88, XZ, checksums and reproducible offline
 source archive for `msdos4-va.4`. Accepted 2026-12-01 (pi review; the
