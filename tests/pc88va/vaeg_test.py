@@ -4,12 +4,14 @@ import subprocess
 import sys
 
 
-def boot(out, model, disk, commands):
+def boot(out, model, disk, commands, second=None):
     sys.path.insert(0, os.environ['VAEG_QA'])
     from m75_scsi_harness import decode_screen
     out.mkdir()
     path = out / 'boot.d88'
     path.write_bytes(disk)
+    if second is not None:
+        (out / 'second.d88').write_bytes(second)
     script = ['debug-script 1', 'limit-frame ' + str(commands[-1][0] + 400)]
     for n, (frame, cmd) in enumerate(commands):
         script += [f'wait-frame {frame}', f'capture-tvram s{n}']
@@ -19,7 +21,8 @@ def boot(out, model, disk, commands):
     args = [os.environ['VAEG'], '--model', model, '--roms', os.environ['VAEG_ROMS'],
             '--no-cfg', '--no-bkupmem', '--debug', '--nowait', '--frameskip', 'full',
             '--debug-output-dir', '.', '--debug-script', 'run.debug',
-            '--fdd1', 'boot.d88', '--fdd2', 'none', '--2td-drives', '0']
+            '--fdd1', 'boot.d88', '--fdd2', 'second.d88' if second is not None else 'none',
+            '--2td-drives', '0']
     env = dict(os.environ, TMPDIR=str(out), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
     with (out / 'vaeg.log').open('wb') as log:
         subprocess.run(args, cwd=out, env=env, stdout=log, stderr=subprocess.STDOUT,

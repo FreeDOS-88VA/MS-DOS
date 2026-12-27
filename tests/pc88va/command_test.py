@@ -34,16 +34,21 @@ def disk(boot_sector, files, commands):
     return d88(raw, 'VA TEST')
 
 
-def run(out, model, media, frames, marker):
-    result, screens = boot(out, model, media, [(frames, '')])
+def run(out, model, media, frames, marker, second=None):
+    result, screens = boot(out, model, media, [(frames, '')], second)
     text = screens[-1]
     print(text, flush=True)
     if marker not in text.splitlines() or not text.endswith('A:\\>'):
         raise SystemExit('guest batch incomplete or error marker missing')
-    raw = raw_image(result)
+    files, dirs = inspect_disk(out / 'boot.d88')
+    return result, files, dirs
+
+
+def inspect_disk(image):
+    raw = raw_image(image.read_bytes())
     if raw[SECTOR:3*SECTOR] != raw[3*SECTOR:5*SECTOR] or raw[SECTOR:SECTOR+3] != b'\xfe\xff\xff':
         raise SystemExit('FAT12 copies or reserved entries damaged')
-    files, dirs = contents(out / 'boot.d88')
+    files, dirs = contents(image)
     # These fixtures use one cluster per subdirectory (at most 30 children).
     # The J1 walk checks for cross-links. Count allocated clusters as well
     # so that losing a chain without freeing its clusters cannot pass.
@@ -56,7 +61,7 @@ def run(out, model, media, frames, marker):
         allocated += bool(entry)
     if allocated != expected:
         raise SystemExit(f'expected {expected} allocated clusters, found {allocated}')
-    return result, files, dirs
+    return files, dirs
 
 
 def path(name):

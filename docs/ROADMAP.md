@@ -557,6 +557,9 @@ on the same VA configuration before and after the change.
 - [X3a](X3/deltree.md) adds DELTREE with Shift-JIS path parsing,
   SUBST and root checks, and redirected confirmation. It adds no
   resident memory. The boot disk now includes the DOS 4 MIT notice.
+- [X3b](X3/move.md) adds MOVE and shares the path checks with DELTREE.
+  It asks before overwriting and stages cross-drive copies on the
+  destination drive. No resident memory is added.
 - X4 evaluates history within the VA line editor.
 - X5 evaluates EDIT with VA screen, keyboard and Japanese text support.
 
