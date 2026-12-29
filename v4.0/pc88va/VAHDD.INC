@@ -92,7 +92,11 @@ HDNOTRDY:
 HDHIGH: CMP     DI,13
         JB      HDUNK
         CMP     DI,15
-        JBE     HDOK            ;Open/close and non-removable (not busy).
+        JB      HDOK            ;Open/close.
+        JA      HDHIGH1
+        XOR     AL,AL           ;DOS 4408h reads the busy bit as fixed media.
+        JMP     BUS_EXIT
+HDHIGH1:
         CMP     DI,23
         JB      HDIOCTL
         CMP     DI,24

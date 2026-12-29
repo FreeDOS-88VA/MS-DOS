@@ -609,6 +609,9 @@ on the same VA configuration before and after the change.
 - [N3 — resident VA98](N2-quickc.md#resident-mode) adds /R, /S and /U.
   Check repeat installation, memory recovery and vector ownership on
   VA and VA2, plus QuickC F5 on VA2.
+- [N4 — QuickC SETUP](N2-quickc.md#installing-from-floppy-disks) fixes
+  the DOS 4408h response for SASI disks. Check fixed media on VA and
+  VA2, then install, build the library and run a program on VA2.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.
