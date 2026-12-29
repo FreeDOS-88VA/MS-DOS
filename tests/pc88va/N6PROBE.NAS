@@ -79,7 +79,7 @@ probe:
     mov [counter_seg],es
     cmp byte [82h],'/'
     je child
-    ; Outside /MSC the synthetic handler must still head the chain.
+    ; After VA98 removal the synthetic handler must still head the chain.
     mov si,bx
     mov di,es
     mov ax,351ch

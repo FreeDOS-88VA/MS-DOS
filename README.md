@@ -39,18 +39,18 @@ which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
 For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
-keyboard and cursor support. Use `VA98 /QC QC.EXE HELLO.C` for a
+keyboard and cursor support. Use `VA98 QC.EXE HELLO.C` for a
 single launch, or `VA98 /R` to install, `VA98 /S` to check and
 `VA98 /U` to remove the resident handlers. Both modes need exclusive
 use of the VA I/O traps.
 
 For [Japanese MS-C 5.1A](docs/N5-msc.md#large-model-library-with-setup-l),
-use `VA98 /MSC SETUP.EXE /L` from the Setup disk to build the
+use `VA98 SETUP.EXE /L` from the Setup disk to build the
 large-model library. The timer runs on the VA vertical retrace interrupt.
 Unload resident VA98 first.
 
 For [Japanese MS-C 6.0](docs/N7-msc60.md), run
-`VA98 /MSC SETUP.EXE` from the Setup disk. The DOS installation
+`VA98 SETUP.EXE` from the Setup disk. The DOS installation
 guide includes a test for all six memory models.
 
 At an empty COMMAND prompt, press **Up** to [recall the previous

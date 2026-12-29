@@ -10,13 +10,13 @@ from keyboard_test import Keyboard
 def quickc(sector, files, root, model):
     commands = [
         'QTEST >BEFORE.BIN',
-        'VA98 /QC ABSENT.EXE HELLO.C',
+        'VA98 ABSENT.EXE HELLO.C',
         'IF ERRORLEVEL 2 GOTO END', 'IF NOT ERRORLEVEL 1 GOTO END',
         'QTEST >MISSING.BIN',
-        'VA98 /QC VA98.COM /QC QTEST.COM HELLO.C X',
+        'VA98 VA98.COM QTEST.COM HELLO.C X',
         'IF ERRORLEVEL 2 GOTO END', 'IF NOT ERRORLEVEL 1 GOTO END',
         'QTEST >NESTED.BIN',
-        'VA98 /qc QTEST.COM HELLO.C X',
+        'VA98 QTEST.COM HELLO.C X',
         'IF ERRORLEVEL 43 GOTO END', 'IF NOT ERRORLEVEL 42 GOTO END',
         'QTEST >AFTER.BIN', 'ECHO QC OK', ':END',
     ]
@@ -25,7 +25,7 @@ def quickc(sector, files, root, model):
     keys.keys('A', delay=400)
     media = disk(sector, files, commands)
     _, shots = keys.run(out, model, media, ram=640)
-    if ('VA98 /QC is already active.' not in shots['boot'].splitlines()
+    if ('VA98 wrapper already active.' not in shots['boot'].splitlines()
             or not shots['boot'].endswith('QC READY')
             or 'QC OK' not in shots['end'].splitlines()):
         raise SystemExit('QuickC probe failed, see ' + str(out / 'screens.txt'))
@@ -34,25 +34,25 @@ def quickc(sector, files, root, model):
     if len(before) != 18 or any(contents[path(name + '.BIN')] != before
                                 for name in ('MISSING', 'NESTED', 'AFTER')):
         raise SystemExit('VA98 left changed vectors or active I/O traps')
-    print(f'PASS {model} /QC arguments, keyboard, GDC, cleanup')
+    print(f'PASS {model} arguments, keyboard, GDC, cleanup')
 
 
 def msc(sector, files, root, model):
     commands = []
     for command, code in [
             ('MTEST INSTALL', 0),
-            ('VA98 /MSC', 1),
+            ('VA98 /MSC MTEST.COM /L', 1),
+            ('VA98 /qc MTEST.COM /L', 1),
             ('VA98 /MSCX MTEST.COM /L', 1),
-            ('VA98 /MSC ABSENT.EXE /L', 1),
+            ('VA98 ABSENT.EXE /L', 1),
             ('MTEST CHECK', 0),
-            ('VA98 /MSC VA98.COM /MSC MTEST.COM /L', 1),
+            ('VA98 VA98.COM MTEST.COM /L', 1),
             ('MTEST CHECK', 0),
-            ('VA98 /mSc MTEST.COM /L', 42),
+            ('VA98 MTEST.COM /L', 42),
             ('MTEST CHECK', 0),
-            ('VA98 /QC MTEST.COM CHECK', 0),
             ('VA98 /R', 0),
             ('MTEST CHECK', 0),
-            ('VA98 /MSC MTEST.COM /L', 1),
+            ('VA98 MTEST.COM /L', 1),
             ('MTEST CHECK', 0),
             ('VA98 /U', 0),
             ('MTEST CHECK', 0)]:
@@ -61,7 +61,7 @@ def msc(sector, files, root, model):
             commands.append(f'IF NOT ERRORLEVEL {code} GOTO END')
     commands.extend(['ECHO MSC OK', ':END'])
     run(root / 'msc', model, disk(sector, files, commands), 3000, 'MSC OK', ram=640)
-    print(f'PASS {model} /MSC callback, chaining, exclusion and cleanup')
+    print(f'PASS {model} timer callback, chaining, exclusion and cleanup')
 
 
 def resident(sector, files, root, model):
@@ -82,7 +82,7 @@ def resident(sector, files, root, model):
     check('QTEST >ACTIVE.BIN')
     check('VA98 /s')
     check('VA98 /R', 1)
-    check('VA98 /QC ABSENT.COM', 1)
+    check('VA98 ABSENT.COM', 1)
     check('QTEST HELLO.C X', 42)
     check('VA98 /u')
     check('VA98 /S', 1)
@@ -138,7 +138,7 @@ def main():
     for ram in (640, 512):
         commands = ['VA98 /?', 'IF ERRORLEVEL 1 GOTO END',
                     'PROBE S', 'IF ERRORLEVEL 1 GOTO END',
-                    'VA98 PROBE.COM EXTRA', 'IF ERRORLEVEL 2 GOTO END',
+                    'VA98 /? EXTRA', 'IF ERRORLEVEL 2 GOTO END',
                     'IF NOT ERRORLEVEL 1 GOTO END',
                     'VA98 ABSENT.COM', 'IF ERRORLEVEL 2 GOTO END',
                     'IF NOT ERRORLEVEL 1 GOTO END',
