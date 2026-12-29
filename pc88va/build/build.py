@@ -323,7 +323,7 @@ def main():
     if len(tdboot) != 512:
         raise SystemExit('VATDBOOT must occupy one native 2TD sector')
     (va / 'VATDBOOT.INC').write_bytes(boot_include(tdboot, 'TDBOOTCODE'))
-    for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY', 'VASPEED'):
+    for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY', 'VASPEED', 'VA98'):
         dos.run(va, va / 'MASM.EXE', module + ';')
     (va / 'IO.LNK').write_bytes(('VAIO+' + '+'.join(SYSINIT_OBJECTS) + ',IO.EXE,IO.MAP;\r\n')
                                 .encode('ascii'))
@@ -334,6 +334,7 @@ def main():
     dos.run(va, va / 'LINK.EXE', 'VAJFP,VAJFP.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VADCOPY,VADCOPY.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VASPEED,VASPEED.EXE;')
+    dos.run(va, va / 'LINK.EXE', 'VA98,VA98.EXE;')
     iosys = mz_image(expect(va / 'IO.EXE'), base=BIOSSEG)
     # Floppy and SASI round both files to 1 KiB; native 2TD uses 512 B.
     # Keep even the larger extent below the IPL and its stack/buffers.
@@ -346,6 +347,7 @@ def main():
     built['JFP.COM'] = mz_image(expect(va / 'VAJFP.EXE'), origin=0x100)
     built['DISKCOPY.COM'] = mz_image(expect(va / 'VADCOPY.EXE'), origin=0x100)
     built['SPEED.COM'] = mz_image(expect(va / 'VASPEED.EXE'), origin=0x100)
+    built['VA98.COM'] = mz_image(expect(va / 'VA98.EXE'), origin=0x100)
     built['KEY.COM'] = mz_image(expect(va / 'VAKEY.EXE'), origin=0x100)
 
     disk = lock['disk']
