@@ -27,10 +27,13 @@ GOT18:  CMP     AH,2
         CMP     AH,5
         JE      KEYBOARD
         CMP     AH,13H
-        JNE     IGNORE
+        JNE     OTHER18
         MOV     CS:[CURSOR],DX
         SHR     CS:[CURSOR],1
 IGNORE: IRET
+OTHER18:CMP     CS:[MODE],'r'   ;No transient code or data survives /R.
+        JE      IGNORE
+        JMP     DISPLAY18
 
 KEYBOARD:
         PUSH    BX
@@ -435,6 +438,8 @@ HOOKED: CALL    TRY6F
         JE      RESTMAP
         CALL    SWAP6F
 RESTMAP:
+        CLD
+        CALL    TEXTMODE
         MOV     DX,153H
         MOV     AL,[OLDMAP]
         OUT     DX,AL
@@ -718,7 +723,7 @@ SWAP6F: CLD
         JMP     EXCHANGE
 SKIP6F: RET
 
-; PC-98 FEP detection and mode bookkeeping only. The caller may store
+; PC-98 FEP detection, mode bookkeeping and raw key input. The caller may store
 ; pointers in the private work area, but we never invoke callbacks.
 FEP6F:  JMP     SHORT GOT6F
         DB      11 DUP (0)
@@ -728,6 +733,8 @@ FEP6F:  JMP     SHORT GOT6F
 GOT6F:  XOR     AL,AL
         CMP     AH,26H
         JE      TABLE6F
+        CMP     AH,41H
+        JE      KEY6F
         CMP     AH,64H
         JE      READ6F
         CMP     AH,65H
@@ -743,7 +750,8 @@ GOT6F:  XOR     AL,AL
         MOV     CS:[FEPMODE],AL
         XOR     AL,AL
 DONE6F: IRET
-TABLE6F:PUSH    CS
+TABLE6F:MOV     CS:[SESSION],1
+        PUSH    CS
         POP     DS
         MOV     DX,OFFSET FEPWORK
         IRET
@@ -754,6 +762,153 @@ WRITE6F:MOV     CS:[FEPWORD],DX
 MODE6F: MOV     AL,CS:[FEPMODE]
         IRET
 
+; The caller consumes the original key word at +2. Set only the raw
+; key status, in conventional memory beyond the wrapper's PSP block.
+KEY6F:  CMP     CS:[SESSION],0
+        JE      DONE6F
+        CMP     SI,0FFA4H       ;Last byte at SI+5Bh must not wrap.
+        JA      DONE6F
+        PUSH    AX
+        PUSH    CX
+        MOV     AX,DS
+        ; PSP:2 still reflects the initial allocation after resize.
+        MOV     CX,CS
+        SUB     AX,CX
+        JC      BADKEY
+        CMP     AX,(STKTOP-START+100H+15)/16
+        JB      BADKEY
+        MOV     AX,SI
+        ADD     AX,5BH
+        MOV     CL,4
+        SHR     AX,CL
+        MOV     CX,DS
+        ADD     AX,CX
+        JC      BADKEY
+        CMP     AX,0A000H
+        JAE     BADKEY
+        MOV     WORD PTR [SI+5AH],100H
+BADKEY: POP     CX
+        POP     AX
+        IRET
+
+; Only a temporary FEP session can request the VA planar display.
+DISPLAY18:
+        CMP     CS:[SESSION],0
+        JE      RET18
+        CMP     AH,40H
+        JE      SHOWG
+        CMP     AH,41H
+        JNE     RET18
+        CALL    TEXTMODE
+RET18:  IRET
+
+SHOWG:  CMP     CS:[GRAPHICS],0
+        JNE     RET18
+        CALL    SETDISPLAY
+        IRET
+
+TEXTMODE:
+        CMP     CS:[GRAPHICS],0
+        JNE     SETDISPLAY
+        RET
+SETDISPLAY:
+        PUSH    AX
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        CLD
+        CMP     CS:[GRAPHICS],0
+        JNE     RESTORETEXT
+        MOV     BX,2000H
+        MOV     CX,3
+        XOR     DX,DX
+        XOR     AX,AX
+        INT     8FH
+        OR      AX,AX
+        JZ      PLANAR
+        JMP     DISPLAYDONE
+PLANAR:
+        MOV     CS:[GRAPHICS],1
+        MOV     AX,300H
+        MOV     CX,3
+        INT     8FH
+        OR      AX,AX
+        JNZ     RESTORETEXT
+        ; The VA uses 64 KiB planes. Display the upper 32 KiB of
+        ; each (FSA and DSA count all four planes). PC-98 blue
+        ; A800h and green B800h then land directly on planes 0/1.
+        ; Red at B000h is outside the window. Use green for the
+        ; ruler and white for the two-plane text. Clear plane 2.
+        MOV     AX,802H
+        MOV     CX,0FC00H
+        INT     8FH
+        OR      AX,AX
+        JNZ     RESTORETEXT
+        MOV     AX,803H
+        MOV     CX,0FFFFH
+        INT     8FH
+        OR      AX,AX
+        JNZ     RESTORETEXT
+        MOV     DX,202H
+        MOV     AL,2
+        OUT     DX,AL
+        MOV     DX,210H
+        OUT     DX,AL
+        MOV     DX,153H
+        IN      AL,DX
+        AND     AL,0E0H
+        OR      AL,4
+        OUT     DX,AL
+        MOV     AX,0C800H
+        MOV     ES,AX
+        XOR     AX,AX
+        XOR     DI,DI
+        MOV     CX,4000H
+        REP     STOSW
+        JMP     SHORT DISPLAYDONE
+RESTORETEXT:
+        CLD
+        MOV     DX,153H
+        MOV     AL,CS:[OLDMAP]
+        OUT     DX,AL
+        MOV     AX,802H
+        MOV     CX,3E0H         ;Standard VA red and magenta.
+        INT     8FH
+        MOV     AX,803H
+        MOV     CX,3FFH
+        INT     8FH
+        XOR     BX,BX
+        MOV     CX,3
+        XOR     DX,DX
+        XOR     AX,AX
+        INT     8FH
+        OR      AX,AX
+        JNZ     DISPLAYDONE
+        MOV     AX,300H
+        MOV     CX,12H
+        INT     8FH
+        OR      AX,AX
+        JNZ     DISPLAYDONE
+        MOV     CS:[GRAPHICS],0
+DISPLAYDONE:
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+        POP     AX
+        RET
+
+SESSION DB      0
+GRAPHICS DB     0
 VEC6F   DW      OFFSET FEP6F
 SEG6F   DW      0
 OWN6F   DB      0

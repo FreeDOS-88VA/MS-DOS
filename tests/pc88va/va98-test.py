@@ -18,7 +18,7 @@ def fep(sector, files, root, model):
             ('VA98 FTEST.COM CHECK', 42),
             ('FTEST SNAP >AGAIN.BIN', 0),
             ('VA98 /R', 0),
-            ('FTEST SNAP >ACTIVE.BIN', 0),
+            ('FTEST SR >ACTIVE.BIN', 0),
             ('VA98 /U', 0),
             ('FTEST SNAP >REMOVED.BIN', 0),
             ('FTEST INSTALL', 0),
@@ -35,12 +35,12 @@ def fep(sector, files, root, model):
                          'FEP OK', ram=640)
     before = contents[path('PRE.BIN')]
     driver = contents[path('DRIVER.BIN')]
-    if len(before) != 4 or any(contents[path(n + '.BIN')] != before for n in
+    if len(before) != 6 or any(contents[path(n + '.BIN')] != before for n in
                                ('MISSING', 'POST', 'AGAIN', 'ACTIVE', 'REMOVED')):
-        raise SystemExit('VA98 changed INT 6Fh outside temporary EXEC')
-    if len(driver) != 4 or driver == before or contents[path('FINAL.BIN')] != driver:
+        raise SystemExit('VA98 left INT 6Fh, the memory bank or SW3 changed')
+    if len(driver) != 6 or driver[:4] == before[:4] or contents[path('FINAL.BIN')] != driver:
         raise SystemExit('VA98 changed an existing INT 6Fh handler')
-    print(f'PASS {model} FEP work area, modes, cleanup and existing driver')
+    print(f'PASS {model} FEP modes, raw input, graphics, cleanup and existing driver')
 
 
 def quickc(sector, files, root, model):
