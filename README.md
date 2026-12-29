@@ -39,8 +39,9 @@ which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
 For [Ichitaro Ver. 3](docs/N1-va98.md), use `VA98 JXW.COM` with
-resident VA98 unloaded. This experimental launcher passes the initial
-FEP check. Japanese conversion and editing are still unverified.
+640 KiB and resident VA98 unloaded. The editor displays typed letters
+and digits on vaeg VA and VA2. Some Japanese labels appear as boxes.
+Japanese conversion, saving and normal exit remain unverified.
 
 For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
 keyboard and cursor support. Use `VA98 QC.EXE HELLO.C` for a

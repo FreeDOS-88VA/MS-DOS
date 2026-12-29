@@ -634,9 +634,12 @@ on the same VA configuration before and after the change.
   supplies a private work area and mode state. Check preservation of
   existing handlers on VA and VA2 and startup past the input driver
   diagnostic with unmodified Ichitaro Ver. 3.
-- Next investigate translating the input calls to JFP and the VA
-  keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
-  behavior separately before claiming editor support.
+- [N12 — editor and raw input](N1-va98.md#editor-display) shows typed
+  letters and digits across two lines on vaeg VA and VA2. The temporary
+  launcher maps two graphics planes and returns raw key status.
+- Next investigate missing Japanese glyphs and the PC-98 character
+  generator ports. Check JFP conversion separately. Exclude both ATOK6
+  drivers.
 
 ## Follow-ups
 - F1 accepted 2026-11-23 (`docs/F1-small-fixes.md`): FORMAT /S (SASI and
