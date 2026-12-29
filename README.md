@@ -38,6 +38,10 @@ from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
+For [Ichitaro Ver. 3](docs/N1-va98.md), use `VA98 JXW.COM` with
+resident VA98 unloaded. This experimental launcher passes the initial
+FEP check. Japanese conversion and editing are still unverified.
+
 For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
 keyboard and cursor support. Use `VA98 QC.EXE HELLO.C` for a
 single launch, or `VA98 /R` to install, `VA98 /S` to check and

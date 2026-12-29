@@ -630,6 +630,10 @@ on the same VA configuration before and after the change.
 - [N10 — resident timer](N5-msc.md#timer-behavior) extends /R to all
   six vectors. Test real process exit with a pending callback, vector
   ownership and restoration on both models, then SETUP /L on VA2.
+- [N11 — temporary INT 6Fh](N1-va98.md#temporary-int-6fh-interface)
+  supplies a private work area and mode state. Check preservation of
+  existing handlers on VA and VA2 and startup past the input driver
+  diagnostic with unmodified Ichitaro Ver. 3.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.

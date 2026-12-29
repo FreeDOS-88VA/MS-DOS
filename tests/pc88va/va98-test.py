@@ -1,10 +1,46 @@
-"""Verify temporary SW3, keyboard and I/O handling on disposable VA disks."""
+"""Verify VA98 launch and resident hooks on disposable VA disks."""
 import argparse
 from pathlib import Path
 import subprocess
 
 from command_test import disk, inspect_disk, path, run, scratch_dir, system_files
 from keyboard_test import Keyboard
+
+
+def fep(sector, files, root, model):
+    commands = []
+    for command, code in [
+            ('FTEST SNAP >PRE.BIN', 0),
+            ('VA98 ABSENT.COM', 1),
+            ('FTEST SNAP >MISSING.BIN', 0),
+            ('VA98 FTEST.COM CHECK', 42),
+            ('FTEST SNAP >POST.BIN', 0),
+            ('VA98 FTEST.COM CHECK', 42),
+            ('FTEST SNAP >AGAIN.BIN', 0),
+            ('VA98 /R', 0),
+            ('FTEST SNAP >ACTIVE.BIN', 0),
+            ('VA98 /U', 0),
+            ('FTEST SNAP >REMOVED.BIN', 0),
+            ('FTEST INSTALL', 0),
+            ('FTEST SNAP >DRIVER.BIN', 0),
+            ('VA98 FTEST.COM LIVE', 42),
+            ('FTEST LIVE', 42),
+            ('FTEST SNAP >FINAL.BIN', 0)]:
+        commands.extend([command, f'IF ERRORLEVEL {code + 1} GOTO END'])
+        if code:
+            commands.append(f'IF NOT ERRORLEVEL {code} GOTO END')
+    commands.extend(['ECHO FEP OK', ':END'])
+    out = root / 'fep'
+    _, contents, _ = run(out, model, disk(sector, files, commands), 4000,
+                         'FEP OK', ram=640)
+    before = contents[path('PRE.BIN')]
+    driver = contents[path('DRIVER.BIN')]
+    if len(before) != 4 or any(contents[path(n + '.BIN')] != before for n in
+                               ('MISSING', 'POST', 'AGAIN', 'ACTIVE', 'REMOVED')):
+        raise SystemExit('VA98 changed INT 6Fh outside temporary EXEC')
+    if len(driver) != 4 or driver == before or contents[path('FINAL.BIN')] != driver:
+        raise SystemExit('VA98 changed an existing INT 6Fh handler')
+    print(f'PASS {model} FEP work area, modes, cleanup and existing driver')
 
 
 def quickc(sector, files, root, model):
@@ -134,11 +170,12 @@ def main():
     root = scratch_dir(args.scratch)
     sector, files = system_files(args.image, ['VA98.COM'])
     for name, source in [('PROBE.COM', 'N1PROBE.NAS'), ('QTEST.COM', 'N2PROBE.NAS'),
-                         ('MTEST.COM', 'N6PROBE.NAS')]:
+                         ('MTEST.COM', 'N6PROBE.NAS'), ('FTEST.COM', 'N11PROBE.NAS')]:
         probe = root / name
         subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name(source),
                         '-o', probe], check=True)
         files.append((name, probe.read_bytes(), 32))
+    fep(sector, files, root, args.model)
     msc(sector, files, root, args.model)
     quickc(sector, files, root, args.model)
     resident(sector, files, root, args.model)
