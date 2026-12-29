@@ -7,12 +7,12 @@ are distributed. Use writable working copies of the original disks.
 
 ## DOS installation
 
-Start without resident VA98. With Setup in A: and the N6 or newer
+Start without resident VA98. With Setup in A: and the current
 VA98.COM in the root of C:, run:
 
 ```dos
 A:
-C:\VA98.COM /MSC SETUP.EXE
+C:\VA98.COM SETUP.EXE
 ```
 
 Choose A: as source, DOS as both host and target, combined libraries

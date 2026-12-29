@@ -1,6 +1,6 @@
         TITLE   VA98 for the NEC PC-88VA
 ; SPDX-License-Identifier: MIT
-; PC-98 memory switch for one DOS EXEC and optional QuickC/MSC hooks.
+; PC-98 compatibility hooks and memory switch for one DOS EXEC.
 
 CODE    SEGMENT BYTE PUBLIC 'CODE'
         ASSUME  CS:CODE,DS:CODE
@@ -169,7 +169,7 @@ FINISH: POP     CX
         RET
 
 GDCSTAT DB      4               ;Keep the N3 resident vector offsets.
-; /MSC exchanges these three vectors with interrupts disabled.
+; Temporary launches exchange these three vectors with interrupts disabled.
 VEC1C   DW      OFFSET BIOS1C
 SEG1C   DW      0
 VEC0A   DW      OFFSET VRTC
@@ -281,28 +281,7 @@ MAIN:   CLD
         CALL    TOKEN
         JC      USAGE
         CMP     BYTE PTR [BX],'/'
-        JNE     PLAIN
-        CMP     WORD PTR [BX+1],'?'
-        JE      SHOWHELP
-        MOV     AX,[BX+1]
-        OR      AX,2020H
-        CMP     AX,'cq'         ;AL='q', AH='c'.
-        JNE     TRYMSC
-        CMP     BYTE PTR [BX+3],0
-        JNE     USAGE
-        JMP     SHORT WRAP
-TRYMSC: CMP     AX,'sm'
-        JNE     OPTION
-        MOV     AX,[BX+3]
-        OR      AL,20H
-        CMP     AX,'c'
-        JNE     USAGE
-        MOV     [MSC],1
-WRAP:   MOV     [QC],1
-        CALL    TOKEN
-        JC      USAGE
-        CMP     BYTE PTR [BX],'/'
-        JE      USAGE
+        JE      OPTION
         MOV     [CHILD],BX
         JCXZ    TOCHECK
         MOV     DI,OFFSET TAIL+1
@@ -315,9 +294,6 @@ WRAP:   MOV     [QC],1
         STOSB
 TOCHECK:JMP     CHECKMEM
 
-PLAIN:  MOV     [CHILD],BX
-        CALL    TOKEN
-        JC      TOCHECK
 USAGE:  MOV     AL,1
         JMP     SHORT HELP
 SHOWHELP:
@@ -327,8 +303,12 @@ SHOWHELP:
 HELP:   MOV     DX,OFFSET HELPMSG
         JMP     REPORT
 
-OPTION: CMP     AH,20H          ;Case fold turned NUL into space.
+OPTION: CMP     BYTE PTR [BX+2],0
         JNE     USAGE
+        MOV     AL,[BX+1]
+        CMP     AL,'?'
+        JE      SHOWHELP
+        OR      AL,20H
         MOV     [MODE],AL
         CALL    TOKEN
         JNC     USAGE
@@ -407,15 +387,11 @@ LAUNCH: MOV     SP,OFFSET STKTOP
         JMP     EXECERR
 RESIZED:
         ; Protect the EXEC entry while the temporary vectors are live.
-        ; SETUP inherits this handler. Use its exit prompt to cancel.
-        CMP     [MSC],0
-        JE      SETPARAM
         CALL    GUARDBREAK
         MOV     AH,34H
         INT     21H
         MOV     WORD PTR [DOSBUSY],BX
         MOV     WORD PTR [DOSBUSY+2],ES
-SETPARAM:
         MOV     [TAILSEG],DS
         MOV     [FCB1SEG],DS
         MOV     [FCB2SEG],DS
@@ -431,19 +407,15 @@ SETPARAM:
         MOV     DX,OFFSET MAPMSG
         JMP     FAILURE
 
-SETSW:  CMP     [QC],0
-        JE      DOSW
-        CALL    INSTALL
+SETSW:  CALL    INSTALL
         JNC     HOOKED
         POPF
         JMP     FAILURE
-HOOKED: CMP     [MSC],0
-        JE      DOSW
-        MOV     [SEG1C],CS
+HOOKED: MOV     [SEG1C],CS
         MOV     [SEG0A],CS
         MOV     [SEG2F],CS
         CALL    TIMER
-DOSW:   MOV     AX,0A000H
+        MOV     AX,0A000H
         MOV     ES,AX
         MOV     AL,ES:[3FEAH]
         MOV     [OLDSW],AL
@@ -464,13 +436,9 @@ DOSW:   MOV     AX,0A000H
         CLI
         PUSH    CS
         POP     DS
-        CMP     [QC],0
-        JE      RESTMAP
         CALL    REMOVE
-        CMP     [MSC],0
-        JE      RESTMAP
         CALL    TIMER
-RESTMAP:MOV     DX,153H
+        MOV     DX,153H
         MOV     AL,[OLDMAP]
         OUT     DX,AL
         MOV     AX,0A000H
@@ -632,9 +600,6 @@ MCBOK:  CMP     ES:[1],BP
         MOV     DX,OFFSET DUPMSG
         JMP     SHORT PRESENT
 WRAPPED:MOV     DX,OFFSET BUSYMSG
-        CMP     [MSC],0
-        JE      PRESENT
-        MOV     DX,OFFSET MSCBUSY
 PRESENT:STC
 ABSENT: RET
 
@@ -721,9 +686,7 @@ TIMER:  MOV     [TICKS],0
         MOV     CX,2
         JMP     EXCHANGE
 
-MSC     DB      0
 PORTS   DW      60H,60H,62H,62H
-QC      DB      0
 CHILD   DW      0
 OLDMAP  DB      0
 OLDSW   DB      0
@@ -736,9 +699,7 @@ FCB1SEG DW      0
 FCB2SEG DW      0
 BLANKFCB DB     0,11 DUP (' '),25 DUP (0)
 TAIL    DB      0,13,126 DUP (0)
-HELPMSG DB      'Usage: VA98 program.COM (one filename, no arguments)',13,10
-        DB      '       VA98 /QC program.EXE [arguments]',13,10
-        DB      '       VA98 /MSC SETUP.EXE /L (deferred timer callback)',13,10
+HELPMSG DB      'Usage: VA98 program.COM|EXE [arguments]',13,10
         DB      '       VA98 /R (install), /S (status), /U (remove)',13,10,'$'
 ONMSG   DB      'VA98 resident active.',13,10,'$'
 OFFMSG  DB      'VA98 inactive.',13,10,'$'
@@ -746,8 +707,7 @@ GONEMSG DB      'VA98 removed.',13,10,'$'
 DUPMSG  DB      'VA98 already resident.',13,10,'$'
 BADMSG  DB      'VA98 vectors or owner changed.',13,10,'$'
 FREEMSG DB      'VA98 could not free memory.',13,10,'$'
-MSCBUSY DB      'VA98 wrapper already active.',13,10,'$'
-BUSYMSG DB      'VA98 /QC is already active.',13,10,'$'
+BUSYMSG DB      'VA98 wrapper already active.',13,10,'$'
 MEMMSG  DB      'VA98 requires 640 KB of conventional memory.',13,10,'$'
 MAPMSG  DB      'VA98 requires the normal text memory mapping.',13,10,'$'
 EXECMSG DB      'VA98 could not run the program.',13,10,'$'

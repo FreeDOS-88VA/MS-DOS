@@ -625,6 +625,8 @@ on the same VA configuration before and after the change.
 - [N9 — deferred timer](N5-msc.md#timer-behavior) replaces the N6
   immediate call. Check delayed delivery, replacement, cancellation
   and vector restoration on VA and VA2.
+- N8 unifies temporary launches after N9. Verify argument passing,
+  keyboard, GDC, timer delivery and cleanup on VA and VA2.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.

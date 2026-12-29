@@ -20,7 +20,7 @@ CD \
 PATH C:\BINB;C:\BINR;C:\
 SET LIB=C:\LIB
 A:
-C:\VA98.COM /MSC SETUP.EXE /L
+C:\VA98.COM SETUP.EXE /L
 ```
 
 1. Enter `A:` for the source. Choose combined libraries, DOS real
@@ -54,9 +54,9 @@ int main(void) {
 }
 ```
 
-The `/MSC` option is a temporary wrapper for SETUP. It includes
-the keyboard and GDC hooks of `/QC`. SETUP inherits the Ctrl-C guard, so use
-its own exit option to cancel. Resident mode and `/QC` leave INT 1Ch alone.
+The launcher provides the keyboard, GDC and timer services together.
+SETUP inherits the Ctrl-C guard, so use its own exit option to cancel.
+Resident mode leaves INT 1Ch alone.
 
 ### Timer behavior
 

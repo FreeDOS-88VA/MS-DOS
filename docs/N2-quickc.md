@@ -5,12 +5,15 @@ from the directory containing QC.EXE. Configure LIB, INCLUDE and PATH
 for your own installation first.
 
 ```dos
-VA98 /QC QC.EXE HELLO.C
+VA98 QC.EXE HELLO.C
 ```
 
 VA98 passes the remaining command line to the application. Use the
 actual executable name including the extension. The two default FCBs
-are blank. Plain [VA98 JXW.COM](N1-va98.md) keeps its original behavior.
+are blank. [VA98 JXW.COM](N1-va98.md) uses the same launcher.
+Remove the old `/QC` and `/MSC` options from batch files. VA98 installs
+the same services for every filename. The child inherits a Ctrl-C
+guard during a temporary launch. Use the program's own exit command.
 
 ## Resident mode
 
@@ -36,7 +39,7 @@ install automatically at boot.
 | `VA98 /S` | Resident and all three vectors still owned | Absent, temporarily installed or inconsistent |
 | `VA98 /U` | Hooks removed and memory released | Absent, ownership changed or DOS error |
 
-Use either resident mode or `/QC` for a given session. While resident,
+Use either resident mode or a temporary launch for a given session. While resident,
 the handlers apply to **all programs**. Remove VA98 before using
 unrelated applications that need the affected ports or interrupts. Do
 not stack another trap owner. If a later TSR hooks one of the vectors,
@@ -46,8 +49,8 @@ installation. In that case reboot before reinstalling.
 
 ## Scope
 
-Both modes use the same three interrupt handlers. The /QC option
-installs them for one DOS EXEC. INT 18h maps basic keyboard operations
+Both modes use the same three interrupt handlers. A temporary launch
+adds the [timer](N5-msc.md#timer-behavior) for one DOS EXEC. INT 18h maps basic keyboard operations
 to VA INT 82h, reports
 Shift, and records AH=13h cursor positions. Other screen calls are
 incomplete. Expect incorrect Japanese character halves, colors, cursor
@@ -66,8 +69,8 @@ divided by 80 with an 8-bit quotient, causing overflow and R6003.
 
 Use only with the I/O traps disabled and available exclusively to VA98.
 The range and control registers are write-only. On removal or return
-from /QC, VA98 disables trapping and
-restores the three vectors. The /QC launcher also restores the text
+from EXEC, VA98 disables trapping and restores the saved vectors.
+The temporary launcher also restores the text
 mapping and SW3, including on load failure. VA98 cannot recover another
 owner's range settings. Do not run TSR installers as children. A hung application or
 a reset prevents cleanup.
@@ -101,7 +104,7 @@ SET INCLUDE=C:\
 SET LIB=C:\
 COPY SLIBC.LIB SLIBCE.LIB
 LIB SLIBCE.LIB +SLIBFP.LIB +EM.LIB;
-VA98 /QC QC.EXE HELLO.C
+VA98 QC.EXE HELLO.C
 ```
 
 In vaeg the editor accepted A and Backspace, F5 built and ran HELLO.EXE,
