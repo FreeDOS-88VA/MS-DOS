@@ -612,6 +612,9 @@ on the same VA configuration before and after the change.
 - [N4 — QuickC SETUP](N2-quickc.md#installing-from-floppy-disks) fixes
   the DOS 4408h response for SASI disks. Check fixed media on VA and
   VA2, then install, build the library and run a program on VA2.
+- [N5 — MS-C 5.1A](N5-msc.md) supplies retrace transitions for status
+  polling. Test DOS small-model library creation, CL and program
+  execution on VA2. Full SETUP requires the missing Tools disk.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.
