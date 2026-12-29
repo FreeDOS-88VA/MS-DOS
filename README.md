@@ -49,6 +49,10 @@ use `VA98 /MSC SETUP.EXE /L` from the Setup disk to build the
 large-model library. This mode delivers the timer callback immediately.
 Unload resident VA98 first.
 
+For [Japanese MS-C 6.0](docs/N7-msc60.md), run
+`VA98 /MSC SETUP.EXE` from the Setup disk. The DOS installation
+guide includes a test for all six memory models.
+
 At an empty COMMAND prompt, press **Up** to [recall the previous
 nonblank command](docs/X4/history.md). On a nonempty line, **Ctrl+B**
 moves back one character and **Ctrl+A** moves to the beginning.
