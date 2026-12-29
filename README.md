@@ -47,11 +47,11 @@ use of the VA I/O traps.
 For [Japanese MS-C 5.1A](docs/N5-msc.md#large-model-library-with-setup-l),
 use `VA98 SETUP.EXE /L` from the Setup disk to build the
 large-model library. The timer runs on the VA vertical retrace interrupt.
-Unload resident VA98 first.
+With VA98 resident, run `SETUP /L` directly.
 
 For [Japanese MS-C 6.0](docs/N7-msc60.md), run
-`VA98 SETUP.EXE` from the Setup disk. The DOS installation
-guide includes a test for all six memory models.
+`VA98 SETUP.EXE` from the Setup disk, or just `SETUP` with VA98 resident.
+The DOS installation guide includes a test for all six memory models.
 
 At an empty COMMAND prompt, press **Up** to [recall the previous
 nonblank command](docs/X4/history.md). On a nonempty line, **Ctrl+B**

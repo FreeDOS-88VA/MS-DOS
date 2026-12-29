@@ -169,7 +169,7 @@ FINISH: POP     CX
         RET
 
 GDCSTAT DB      4               ;Keep the N3 resident vector offsets.
-; Temporary launches exchange these three vectors with interrupts disabled.
+; Timer vectors follow the original resident handlers to preserve offsets.
 VEC1C   DW      OFFSET BIOS1C
 SEG1C   DW      0
 VEC0A   DW      OFFSET VRTC
@@ -388,10 +388,7 @@ LAUNCH: MOV     SP,OFFSET STKTOP
 RESIZED:
         ; Protect the EXEC entry while the temporary vectors are live.
         CALL    GUARDBREAK
-        MOV     AH,34H
-        INT     21H
-        MOV     WORD PTR [DOSBUSY],BX
-        MOV     WORD PTR [DOSBUSY+2],ES
+        CALL    GETBUSY
         MOV     [TAILSEG],DS
         MOV     [FCB1SEG],DS
         MOV     [FCB2SEG],DS
@@ -411,11 +408,7 @@ SETSW:  CALL    INSTALL
         JNC     HOOKED
         POPF
         JMP     FAILURE
-HOOKED: MOV     [SEG1C],CS
-        MOV     [SEG0A],CS
-        MOV     [SEG2F],CS
-        CALL    TIMER
-        MOV     AX,0A000H
+HOOKED: MOV     AX,0A000H
         MOV     ES,AX
         MOV     AL,ES:[3FEAH]
         MOV     [OLDSW],AL
@@ -437,7 +430,6 @@ HOOKED: MOV     [SEG1C],CS
         PUSH    CS
         POP     DS
         CALL    REMOVE
-        CALL    TIMER
         MOV     DX,153H
         MOV     AL,[OLDMAP]
         OUT     DX,AL
@@ -474,6 +466,7 @@ RESIDE: MOV     AX,DS:[2CH]
         JC      FREEERR
         MOV     WORD PTR DS:[2CH],0
 NOENV:  CALL    GUARDBREAK
+        CALL    GETBUSY
         PUSHF
         CLI
         CALL    LOOKUP
@@ -518,7 +511,7 @@ QUERY:  PUSHF
 REJECT: POPF
         JMP     FAILURE
 
-; Only use the saved vectors after checking all three live entries,
+; Only use the saved vectors after checking all six live entries,
 ; the resident PSP and its MCB. DOS free runs after restoring flags.
 UNLOAD: PUSH    DS
         MOV     DS,BP
@@ -534,6 +527,13 @@ SUCCESS:XOR     AL,AL
         JMP     REPORT
 FREEERR:MOV     DX,OFFSET FREEMSG
         JMP     FAILURE
+
+GETBUSY:
+        MOV     AH,34H
+        INT     21H
+        MOV     WORD PTR [DOSBUSY],BX
+        MOV     WORD PTR [DOSBUSY+2],ES
+        RET
 
 ; Function 31h skips DOS_ABORT, so release our inherited references
 ; using the PSP handle count and table pointer. Close stdin last.
@@ -563,11 +563,18 @@ LOOKUP: CLD
         CALL    PROBE
         MOV     DI,7DH*4
         CALL    PROBE
+        MOV     SI,OFFSET VEC1C
+        MOV     DI,1CH*4
+        CALL    PROBE
+        MOV     DI,0AH*4
+        CALL    PROBE
+        MOV     DI,2FH*4
+        CALL    PROBE
         MOV     DX,OFFSET OFFMSG
         OR      BX,BX
         JZ      ABSENT
         MOV     DX,OFFSET BADMSG
-        CMP     BX,3
+        CMP     BX,6
         JNE     PRESENT
         CMP     BP,10H
         JB      PRESENT
@@ -637,6 +644,9 @@ INSTALL:
         MOV     [SEG18],CS
         MOV     [SEG7C],CS
         MOV     [SEG7D],CS
+        MOV     [SEG1C],CS
+        MOV     [SEG0A],CS
+        MOV     [SEG2F],CS
         CALL    VECTORS
         MOV     DX,0FFE0H
         MOV     SI,OFFSET PORTS
@@ -665,16 +675,8 @@ VECTORS:
         CALL    EXCHANGE
         MOV     DI,7CH*4
         MOV     CX,4
-EXCHANGE:
-        LODSW
-        XCHG    AX,ES:[DI]
-        MOV     [SI-2],AX
-        ADD     DI,2
-        LOOP    EXCHANGE
-        RET
-
-; INSTALL and REMOVE leave ES=0 and DF clear.
-TIMER:  MOV     [TICKS],0
+        CALL    EXCHANGE
+        MOV     [TICKS],0
         MOV     SI,OFFSET VEC1C
         MOV     DI,1CH*4
         MOV     CX,2
@@ -684,7 +686,13 @@ TIMER:  MOV     [TICKS],0
         CALL    EXCHANGE
         MOV     DI,2FH*4
         MOV     CX,2
-        JMP     EXCHANGE
+EXCHANGE:
+        LODSW
+        XCHG    AX,ES:[DI]
+        MOV     [SI-2],AX
+        ADD     DI,2
+        LOOP    EXCHANGE
+        RET
 
 PORTS   DW      60H,60H,62H,62H
 CHILD   DW      0

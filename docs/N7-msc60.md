@@ -7,8 +7,10 @@ are distributed. Use writable working copies of the original disks.
 
 ## DOS installation
 
-Start without resident VA98. With Setup in A: and the current
-VA98.COM in the root of C:, run:
+With Setup in A: and the current VA98.COM in the root of C:, use
+the temporary launcher below. If `VA98 /R` is active, use `SETUP`
+for the last line. The original N7 installation test used the old
+one-shot launcher.
 
 ```dos
 A:

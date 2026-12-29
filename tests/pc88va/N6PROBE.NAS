@@ -3,6 +3,18 @@
 cpu 8086
 bits 16
 org 100h
+    cmp byte [82h],'H'
+    jne install
+    ; Cover the resident INT 1Ch and forward every request unchanged.
+    mov ax,351ch
+    int 21h
+    mov [previous],bx
+    mov [previous+2],es
+    mov dx,cover
+    mov ax,251ch
+    int 21h
+    jmp stay
+install:
     cmp byte [82h],'I'
     jne probe
     mov ax,352fh
@@ -26,6 +38,7 @@ org 100h
     mov dx,handler
     mov ax,251ch
     int 21h
+stay:
     mov dx,(resident_end-$$+100h+15)/16
     mov ax,3100h
     int 21h
@@ -43,6 +56,7 @@ handler:
     iret
 .forward:
     popf
+cover:
     jmp far [cs:previous]
 previous dd 0
 previous2f dd 0
@@ -67,6 +81,10 @@ reset_probe:
     popf
     jmp far [cs:previous2f]
 testing db 0
+pending db 0
+late_callback:
+    mov byte [cs:pending],2
+    iret
 resident_end:
 
 probe:
@@ -77,6 +95,10 @@ probe:
     cmp ax,0beefh
     jne fail
     mov [counter_seg],es
+    cmp byte [82h],'A'
+    je arm_exit
+    cmp byte [82h],'V'
+    je verify_exit
     cmp byte [82h],'/'
     je child
     ; After VA98 removal the synthetic handler must still head the chain.
@@ -108,6 +130,36 @@ probe:
 fail:
     cld
     mov ax,4cffh
+    int 21h
+; ES points into the fixture TSR, so a late delivery is safe even
+; after this process exits and DOS reuses its memory.
+arm_exit:
+    cli
+    mov byte [es:pending],1
+    mov bx,late_callback
+    mov cx,10
+    mov ah,2
+    int 1ch
+    mov ax,4c00h
+    int 21h
+verify_exit:
+    mov dx,[es:frames]
+    mov bp,8
+    xor cx,cx
+    sti
+.wait:
+    mov ax,[es:frames]
+    sub ax,dx
+    cmp ax,10                  ; Seven frames would have fired the timer.
+    jae .check
+    loop .wait
+    dec bp
+    jnz .wait
+    jmp fail
+.check:
+    cmp byte [es:pending],1
+    jne fail
+    mov ax,4c00h
     int 21h
 child:
     push cs

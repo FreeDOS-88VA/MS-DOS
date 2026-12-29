@@ -31,7 +31,7 @@ def quickc(sector, files, root, model):
         raise SystemExit('QuickC probe failed, see ' + str(out / 'screens.txt'))
     contents, _ = inspect_disk(out / 'boot.d88')
     before = contents[path('BEFORE.BIN')]
-    if len(before) != 18 or any(contents[path(name + '.BIN')] != before
+    if len(before) != 30 or any(contents[path(name + '.BIN')] != before
                                 for name in ('MISSING', 'NESTED', 'AFTER')):
         raise SystemExit('VA98 left changed vectors or active I/O traps')
     print(f'PASS {model} arguments, keyboard, GDC, cleanup')
@@ -51,16 +51,22 @@ def msc(sector, files, root, model):
             ('VA98 MTEST.COM /L', 42),
             ('MTEST CHECK', 0),
             ('VA98 /R', 0),
-            ('MTEST CHECK', 0),
+            ('MTEST /L', 42),
+            ('MTEST ARM', 0),
+            ('MTEST VERIFY', 0),
             ('VA98 MTEST.COM /L', 1),
-            ('MTEST CHECK', 0),
+            ('MTEST /L', 42),
             ('VA98 /U', 0),
-            ('MTEST CHECK', 0)]:
+            ('MTEST CHECK', 0),
+            ('VA98 /R', 0),
+            ('MTEST HOOK', 0),
+            ('VA98 /U', 1),
+            ('MTEST /L', 42)]:
         commands.extend([command, f'IF ERRORLEVEL {code + 1} GOTO END'])
         if code:
             commands.append(f'IF NOT ERRORLEVEL {code} GOTO END')
     commands.extend(['ECHO MSC OK', ':END'])
-    run(root / 'msc', model, disk(sector, files, commands), 3000, 'MSC OK', ram=640)
+    run(root / 'msc', model, disk(sector, files, commands), 4500, 'MSC OK', ram=640)
     print(f'PASS {model} timer callback, chaining, exclusion and cleanup')
 
 
@@ -109,10 +115,11 @@ def resident(sector, files, root, model):
     contents, _ = inspect_disk(out / 'boot.d88')
     before = contents[path('PRE.BIN')]
     active = contents[path('ACTIVE.BIN')]
-    if (len(active) != 18 or active[:12] == before[:12] or active[14:16] != before[14:16]
+    if (len(active) != 30 or any(active[i:i+4] == before[i:i+4] for i in range(0, 24, 4))
+            or active[26:28] != before[26:28]
             or int.from_bytes(active[-2:], 'little') >= int.from_bytes(before[-2:], 'little')):
         raise SystemExit('VA98 /R did not install cleanly')
-    if len(before) != 18 or any(contents[path(n + '.BIN')] != before
+    if len(before) != 30 or any(contents[path(n + '.BIN')] != before
                                 for n in ('POST', 'AGAIN')):
         raise SystemExit('VA98 /U did not restore state or available memory')
     print(f'PASS {model} install, status, use, remove, repeat and guard')
