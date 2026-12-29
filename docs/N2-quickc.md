@@ -52,7 +52,9 @@ installation. In that case reboot before reinstalling.
 
 Both modes hook INT 18h, 7Ch and 7Dh for keyboard and display, plus
 INT 1Ch, 0Ah and 2Fh for the [timer](N5-msc.md#timer-behavior).
-A temporary launch keeps these hooks only during DOS EXEC. INT 18h
+A temporary launch keeps these hooks only during DOS EXEC and also
+provides the [INT 6Fh subset](N1-va98.md#temporary-int-6fh-interface)
+when that vector is unused. INT 18h
 maps basic keyboard operations to VA INT 82h, reports Shift, and records AH=13h cursor positions. Other screen calls are
 incomplete. Expect incorrect Japanese character halves, colors, cursor
 display and some key mappings.

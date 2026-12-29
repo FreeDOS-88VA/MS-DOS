@@ -408,7 +408,8 @@ SETSW:  CALL    INSTALL
         JNC     HOOKED
         POPF
         JMP     FAILURE
-HOOKED: MOV     AX,0A000H
+HOOKED: CALL    TRY6F
+        MOV     AX,0A000H
         MOV     ES,AX
         MOV     AL,ES:[3FEAH]
         MOV     [OLDSW],AL
@@ -430,6 +431,10 @@ HOOKED: MOV     AX,0A000H
         PUSH    CS
         POP     DS
         CALL    REMOVE
+        CMP     [OWN6F],0
+        JE      RESTMAP
+        CALL    SWAP6F
+RESTMAP:
         MOV     DX,153H
         MOV     AL,[OLDMAP]
         OUT     DX,AL
@@ -693,6 +698,68 @@ EXCHANGE:
         ADD     DI,2
         LOOP    EXCHANGE
         RET
+
+; Temporary EXEC only. INSTALL and REMOVE leave ES=0 with IF clear.
+; Leave a live FEP alone. Both VA models normally point at IRET.
+TRY6F:  MOV     AX,ES:[6FH*4]
+        OR      AX,ES:[6FH*4+2]
+        JZ      TAKE6F
+        PUSH    ES
+        LES     BX,DWORD PTR ES:[6FH*4]
+        CMP     BYTE PTR ES:[BX],0CFH
+        POP     ES
+        JNE     SKIP6F
+TAKE6F: MOV     [OWN6F],1
+        MOV     [SEG6F],CS
+SWAP6F: CLD
+        MOV     SI,OFFSET VEC6F
+        MOV     DI,6FH*4
+        MOV     CX,2
+        JMP     EXCHANGE
+SKIP6F: RET
+
+; PC-98 FEP detection and mode bookkeeping only. The caller may store
+; pointers in the private work area, but we never invoke callbacks.
+FEP6F:  JMP     SHORT GOT6F
+        DB      11 DUP (0)
+        DB      'ATOK'          ;+0Dh
+        DB      6 DUP (0)
+        DB      30H             ;+17h
+GOT6F:  XOR     AL,AL
+        CMP     AH,26H
+        JE      TABLE6F
+        CMP     AH,64H
+        JE      READ6F
+        CMP     AH,65H
+        JE      WRITE6F
+        CMP     AH,6AH
+        JE      MODE6F
+        CMP     AH,6
+        JB      DONE6F
+        CMP     AH,0BH
+        JA      DONE6F
+        MOV     AL,AH
+        SUB     AL,6
+        MOV     CS:[FEPMODE],AL
+        XOR     AL,AL
+DONE6F: IRET
+TABLE6F:PUSH    CS
+        POP     DS
+        MOV     DX,OFFSET FEPWORK
+        IRET
+READ6F: MOV     DX,CS:[FEPWORD]
+        IRET
+WRITE6F:MOV     CS:[FEPWORD],DX
+        IRET
+MODE6F: MOV     AL,CS:[FEPMODE]
+        IRET
+
+VEC6F   DW      OFFSET FEP6F
+SEG6F   DW      0
+OWN6F   DB      0
+FEPMODE DB      0
+FEPWORD DW      0
+FEPWORK DB      100H DUP (0)
 
 PORTS   DW      60H,60H,62H,62H
 CHILD   DW      0
