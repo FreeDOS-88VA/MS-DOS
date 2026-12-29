@@ -1,0 +1,117 @@
+; SPDX-License-Identifier: MIT
+; Disposable VA guest. Without arguments write the three vectors and
+; untrapped port reads to stdout for bytewise before/after comparison.
+cpu 8086
+bits 16
+org 100h
+    cld
+    xor cx,cx
+    mov cl,[80h]
+    mov si,81h
+.skip:
+    jcxz report
+    lodsb
+    cmp al,' '
+    jne child
+    loop .skip
+report:
+    mov di,snapshot
+    mov al,18h
+    call vector
+    mov al,7ch
+    call vector
+    mov al,7dh
+    call vector
+    in al,60h
+    stosb
+    in al,62h
+    stosb
+    mov dx,153h
+    in al,dx
+    stosb
+    push ds
+    mov ax,0a000h
+    mov ds,ax
+    mov al,[3feah]
+    pop ds
+    stosb
+    mov dx,snapshot
+    mov cx,16
+    mov bx,1
+    mov ah,40h
+    int 21h
+    jc fail
+    cmp ax,16
+    jne fail
+    mov ax,4c00h
+    int 21h
+vector:
+    push es
+    mov ah,35h
+    int 21h
+    mov ax,es
+    pop es
+    xchg ax,bx
+    stosw
+    xchg ax,bx
+    stosw
+    ret
+fail:
+    mov ax,4cffh
+    int 21h
+child:
+    mov si,80h
+    mov di,tail
+    mov cx,tail_end-tail
+    repe cmpsb
+    jne fail
+    mov ah,13h
+    mov dx,2*(12*80+23)
+    int 18h
+    in al,60h
+    and al,5
+    cmp al,4
+    jne fail
+    mov al,0e0h
+    out 62h,al
+    call response
+    mov dx,62h
+    mov al,0e0h
+    out dx,al
+    call response
+    mov dx,ready
+    mov ah,09h
+    int 21h
+    mov ah,0
+    int 18h
+    cmp al,'a'
+    jne fail
+    mov ax,4c2ah
+    int 21h
+response:
+    mov dx,60h
+    in al,dx
+    and al,5
+    cmp al,5
+    jne fail
+    in al,62h
+    mov bl,al
+    mov dx,62h
+    in al,dx
+    mov bh,al
+    cmp bx,12*80+23
+    jne fail
+    mov cx,3
+.more:
+    in al,62h
+    test al,al
+    jnz fail
+    loop .more
+    in al,60h
+    test al,1
+    jnz fail
+    ret
+tail db 10,' HELLO.C X',13
+tail_end:
+ready db 'QC READY',13,10,'$'
+snapshot times 16 db 0
