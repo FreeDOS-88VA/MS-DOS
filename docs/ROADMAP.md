@@ -619,6 +619,9 @@ on the same VA configuration before and after the change.
   adds a one-launch /MSC mode for SETUP /L. Check the timer callback,
   chaining and restoration on VA and VA2. On VA2 build LLIBCE.LIB
   with SETUP, compile with CL /AL and run the resulting program.
+- [N7 — MS-C 6.0](N7-msc60.md) checks the Japanese DOS installer on
+  VA2 with 40 MB SASI. Build four combined libraries with SETUP and
+  compile, link and run the same probe under all six memory models.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.
