@@ -8,7 +8,7 @@ No application files or disk images are included.
 
 ## Large-model library with SETUP /L
 
-Use the N6 version of VA98.COM and the Japanese MS-C 5.1A Setup and
+Use the current version of VA98.COM and the Japanese MS-C 5.1A Setup and
 Library disks. The example assumes LIB.EXE from the Utility disk is
 already in C:\BINB. Start with an empty C:\LIB on a disposable disk or
 back up an existing installation first. Make sure no VA98 instance
@@ -55,14 +55,28 @@ int main(void) {
 ```
 
 The `/MSC` option is a temporary wrapper for SETUP. It includes
-the keyboard and GDC hooks of `/QC`. For PC-98 INT 1Ch AH=02h it
-delivers one callback at ES:BX immediately using the interrupt frame.
-It ignores the CX delay and has no pending event after the call.
-Use it only for programs that accept synchronous delivery. Other
-functions chain to the previous handler. VA98 restores the vector
-after EXEC returns, including a failed launch. SETUP inherits the
-Ctrl-C guard, so use its own exit option to cancel. Resident mode
-and `/QC` leave INT 1Ch alone.
+the keyboard and GDC hooks of `/QC`. SETUP inherits the Ctrl-C guard, so use
+its own exit option to cancel. Resident mode and `/QC` leave INT 1Ch alone.
+
+### Timer behavior
+
+VA98 handles PC-98 INT 1Ch AH=02h as a single delayed event. ES:BX
+points to an IRET routine. CX counts 10 ms units, with zero meaning
+65,536 units. A new request replaces the pending event. Other functions
+chain to the previous handler. VA98 restores the original vectors on
+return from EXEC, including a failed launch.
+
+The VA vertical retrace interrupt (INT 0Ah) provides the clock. In the
+standard 400-line mode, one tick is about 18 ms. VA98 waits
+`ceil(units * 141 / 250) + 1` interrupts to allow for a partial first
+frame. Different refresh rates change the delay. A masked interrupt
+stops the countdown. Delivery waits while DOS is busy. The callback
+runs on the interrupted stack with interrupts disabled, before the
+original handler acknowledges IRQ2. Keep it short and avoid DOS calls.
+
+VA DOS signals process exit via INT 2Fh AX=1122h before freeing the
+process arena and AX=111Dh during final cleanup. Either notification
+cancels the event, including when a nested child exits.
 
 ## Earlier full SETUP test with VA98 /R
 

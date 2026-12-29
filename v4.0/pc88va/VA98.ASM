@@ -7,7 +7,7 @@ CODE    SEGMENT BYTE PUBLIC 'CODE'
         ORG     100H
 START:  JMP     MAIN
 
-; Only this prefix and the PSP survive DOS function 31h. All three
+; Only this prefix and the PSP survive DOS function 31h. All
 ; entry points have a short jump over the same identification string.
 VEC18   DW      OFFSET BIOS18
 SEG18   DW      0
@@ -169,6 +169,107 @@ FINISH: POP     CX
         RET
 
 GDCSTAT DB      4               ;Keep the N3 resident vector offsets.
+; /MSC exchanges these three vectors with interrupts disabled.
+VEC1C   DW      OFFSET BIOS1C
+SEG1C   DW      0
+VEC0A   DW      OFFSET VRTC
+SEG0A   DW      0
+VEC2F   DW      OFFSET EXIT2F
+SEG2F   DW      0
+DOSBUSY DD      0
+EVENTIP DW      0
+EVENTCS DW      0
+TICKS   DW      0
+FIRING  DB      0
+
+BIOS1C: JMP     SHORT GOT1C
+        DB      'VA98QC'
+GOT1C:  PUSHF
+        CMP     AH,2
+        JE      ARM
+        POPF
+        JMP     DWORD PTR CS:[VEC1C]
+ARM:    POPF
+        PUSH    AX
+        PUSH    DX
+        PUSH    CX
+        MOV     CS:[EVENTIP],BX
+        MOV     CS:[EVENTCS],ES
+        ; 56.4 Hz VRTC. Round up and allow one partial first frame.
+        ; Decrement first so CX=0 represents 65536 units of 10 ms.
+        MOV     AX,CX
+        DEC     AX
+        MOV     CX,141
+        MUL     CX
+        ADD     AX,141+249
+        ADC     DX,0
+        MOV     CX,250
+        DIV     CX
+        INC     AX
+        MOV     CS:[TICKS],AX
+        POP     CX
+        POP     DX
+        POP     AX
+        IRET
+
+; NetResetEnvironment precedes memory release and also covers TSRs.
+; Cancel on any exit, including nested children, and on later Net_Abort.
+EXIT2F: JMP     SHORT GOT2F
+        DB      'VA98QC'
+GOT2F:  PUSHF
+        CMP     AX,1122H
+        JE      CANCEL
+        CMP     AX,111DH
+        JNE     CHAIN2F
+CANCEL: MOV     CS:[TICKS],0
+CHAIN2F:POPF
+        JMP     DWORD PTR CS:[VEC2F]
+
+; The original VRTC handler remains responsible for acknowledging IRQ2.
+VRTC:   JMP     SHORT GOT0A
+        DB      'VA98QC'
+GOT0A:  PUSHF
+        CMP     CS:[TICKS],0
+        JE      CHAIN0A
+        CMP     CS:[FIRING],0
+        JNE     CHAIN0A
+        DEC     CS:[TICKS]
+        JNZ     CHAIN0A
+        PUSH    BX
+        PUSH    ES
+        LES     BX,CS:[DOSBUSY]
+        CMP     BYTE PTR ES:[BX],0
+        POP     ES
+        POP     BX
+        JE      FIRE
+        INC     CS:[TICKS]      ;Retry on the next frame outside DOS.
+        JMP     SHORT CHAIN0A
+FIRE:   MOV     CS:[FIRING],1   ;Already disarmed. Callback may rearm.
+        PUSH    AX
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        CLD
+        PUSHF
+        CALL    DWORD PTR CS:[EVENTIP]
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+        POP     AX
+        MOV     CS:[FIRING],0
+CHAIN0A:POPF
+        JMP     DWORD PTR CS:[VEC0A]
+
 KEEP    EQU     ($-START+100H+15)/16
 
 MAIN:   CLD
@@ -310,6 +411,10 @@ RESIZED:
         CMP     [MSC],0
         JE      SETPARAM
         CALL    GUARDBREAK
+        MOV     AH,34H
+        INT     21H
+        MOV     WORD PTR [DOSBUSY],BX
+        MOV     WORD PTR [DOSBUSY+2],ES
 SETPARAM:
         MOV     [TAILSEG],DS
         MOV     [FCB1SEG],DS
@@ -335,6 +440,8 @@ SETSW:  CMP     [QC],0
 HOOKED: CMP     [MSC],0
         JE      DOSW
         MOV     [SEG1C],CS
+        MOV     [SEG0A],CS
+        MOV     [SEG2F],CS
         CALL    TIMER
 DOSW:   MOV     AX,0A000H
         MOV     ES,AX
@@ -601,26 +708,19 @@ EXCHANGE:
         LOOP    EXCHANGE
         RET
 
-; INSTALL and REMOVE leave ES=0 and DF clear. Only /MSC swaps INT 1Ch.
-TIMER:  MOV     SI,OFFSET VEC1C
+; INSTALL and REMOVE leave ES=0 and DF clear.
+TIMER:  MOV     [TICKS],0
+        MOV     SI,OFFSET VEC1C
         MOV     DI,1CH*4
+        MOV     CX,2
+        CALL    EXCHANGE
+        MOV     DI,0AH*4
+        MOV     CX,2
+        CALL    EXCHANGE
+        MOV     DI,2FH*4
         MOV     CX,2
         JMP     EXCHANGE
 
-; MSC SETUP expects one event at ES:BX. Deliver it synchronously,
-; leaving the original INT frame for the callback's IRET.
-BIOS1C: PUSHF
-        CMP     AH,2
-        JNE     CHAIN1C
-        POPF
-        PUSH    ES
-        PUSH    BX
-        RETF
-CHAIN1C:POPF
-        JMP     DWORD PTR CS:[VEC1C]
-
-VEC1C   DW      OFFSET BIOS1C
-SEG1C   DW      0
 MSC     DB      0
 PORTS   DW      60H,60H,62H,62H
 QC      DB      0
@@ -638,7 +738,7 @@ BLANKFCB DB     0,11 DUP (' '),25 DUP (0)
 TAIL    DB      0,13,126 DUP (0)
 HELPMSG DB      'Usage: VA98 program.COM (one filename, no arguments)',13,10
         DB      '       VA98 /QC program.EXE [arguments]',13,10
-        DB      '       VA98 /MSC SETUP.EXE /L (immediate timer callback)',13,10
+        DB      '       VA98 /MSC SETUP.EXE /L (deferred timer callback)',13,10
         DB      '       VA98 /R (install), /S (status), /U (remove)',13,10,'$'
 ONMSG   DB      'VA98 resident active.',13,10,'$'
 OFFMSG  DB      'VA98 inactive.',13,10,'$'

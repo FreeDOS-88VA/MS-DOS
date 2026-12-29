@@ -46,7 +46,7 @@ use of the VA I/O traps.
 
 For [Japanese MS-C 5.1A](docs/N5-msc.md#large-model-library-with-setup-l),
 use `VA98 /MSC SETUP.EXE /L` from the Setup disk to build the
-large-model library. This mode delivers the timer callback immediately.
+large-model library. The timer runs on the VA vertical retrace interrupt.
 Unload resident VA98 first.
 
 For [Japanese MS-C 6.0](docs/N7-msc60.md), run

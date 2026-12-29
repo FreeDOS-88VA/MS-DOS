@@ -24,8 +24,8 @@ QC HELLO.C
 ```
 
 After closing QuickC, run `VA98 /U` from the DOS prompt. The resident
-part takes 592 bytes including the PSP. With its DOS allocation header,
-the measured cost on VA and VA2 was 608 bytes.
+part takes 816 bytes including the PSP. With its DOS allocation header,
+the allocation occupies 832 bytes.
 It releases its environment and closes inherited handles before staying
 resident. It leaves SW3 and the VA memory bank alone. It does not
 install automatically at boot.
