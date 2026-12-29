@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; Disposable VA guest. Without arguments write the three vectors and
+; Disposable VA guest. Without arguments write the six vectors and
 ; untrapped port reads to stdout for bytewise before/after comparison.
 cpu 8086
 bits 16
@@ -22,6 +22,12 @@ report:
     call vector
     mov al,7dh
     call vector
+    mov al,1ch
+    call vector
+    mov al,0ah
+    call vector
+    mov al,2fh
+    call vector
     in al,60h
     stosb
     in al,62h
@@ -41,12 +47,12 @@ report:
     sub ax,bx
     stosw
     mov dx,snapshot
-    mov cx,18
+    mov cx,30
     mov bx,1
     mov ah,40h
     int 21h
     jc fail
-    cmp ax,18
+    cmp ax,30
     jne fail
     mov ax,4c00h
     int 21h
@@ -150,7 +156,7 @@ response:
 tail db 10,' HELLO.C X',13
 tail_end:
 ready db 'QC READY',13,10,'$'
-snapshot times 18 db 0
+snapshot times 30 db 0
 
 ; End-of-test TSR forwards INT 18h to VA98. Removing VA98 from
 ; underneath this handler must fail without disturbing either hook.

@@ -28,15 +28,16 @@ QC HELLO.C
 
 After closing QuickC, run `VA98 /U` from the DOS prompt. The resident
 part takes 816 bytes including the PSP. With its DOS allocation header,
-the allocation occupies 832 bytes.
+the measured cost on both VA and VA2 is 832 bytes.
 It releases its environment and closes inherited handles before staying
-resident. It leaves SW3 and the VA memory bank alone. It does not
+resident. It leaves SW3 and the VA memory bank alone. Use a temporary
+launch for programs that inspect SW3, including Ichitaro Ver. 3. It does not
 install automatically at boot.
 
 | Command | ERRORLEVEL 0 | ERRORLEVEL 1 |
 | --- | --- | --- |
 | `VA98 /R` | Installed silently | Already installed, conflict or insufficient memory |
-| `VA98 /S` | Resident and all three vectors still owned | Absent, temporarily installed or inconsistent |
+| `VA98 /S` | Resident and all six vectors still owned | Absent, temporarily installed or inconsistent |
 | `VA98 /U` | Hooks removed and memory released | Absent, ownership changed or DOS error |
 
 Use either resident mode or a temporary launch for a given session. While resident,
@@ -44,15 +45,15 @@ the handlers apply to **all programs**. Remove VA98 before using
 unrelated applications that need the affected ports or interrupts. Do
 not stack another trap owner. If a later TSR hooks one of the vectors,
 VA98 refuses removal. Unload the later TSR first, then retry. If another
-program hides all three vectors, VA98 cannot detect its previous
+program hides all six vectors, VA98 cannot detect its previous
 installation. In that case reboot before reinstalling.
 
 ## Scope
 
-Both modes use the same three interrupt handlers. A temporary launch
-adds the [timer](N5-msc.md#timer-behavior) for one DOS EXEC. INT 18h maps basic keyboard operations
-to VA INT 82h, reports
-Shift, and records AH=13h cursor positions. Other screen calls are
+Both modes hook INT 18h, 7Ch and 7Dh for keyboard and display, plus
+INT 1Ch, 0Ah and 2Fh for the [timer](N5-msc.md#timer-behavior).
+A temporary launch keeps these hooks only during DOS EXEC. INT 18h
+maps basic keyboard operations to VA INT 82h, reports Shift, and records AH=13h cursor positions. Other screen calls are
 incomplete. Expect incorrect Japanese character halves, colors, cursor
 display and some key mappings.
 
@@ -88,7 +89,11 @@ vectors, port reads, bank and SW3 before launch and after a missing
 executable, nested refusal and successful execution. The resident test
 also checks the environment and handle table after redirected installation,
 two install/remove cycles, available memory after removal and refusal to
-unload beneath a later INT 18h handler.
+unload beneath a later INT 18h handler. N6PROBE covers a later INT 1Ch
+handler, verifies that both launch modes deliver a single delayed callback
+and checks that a process can exit with an event pending. Its callback
+target stays in the test TSR so the next process can detect late delivery
+without executing code in freed memory.
 
 For the separate local application test, use a disposable 40 MB SASI
 disk on a VA2 with 640 KiB and zero 2TD drives. The disk was C: with

@@ -11,8 +11,9 @@ No application files or disk images are included.
 Use the current version of VA98.COM and the Japanese MS-C 5.1A Setup and
 Library disks. The example assumes LIB.EXE from the Utility disk is
 already in C:\BINB. Start with an empty C:\LIB on a disposable disk or
-back up an existing installation first. Make sure no VA98 instance
-is resident (use `VA98 /U` if needed). Put Setup in A:.
+back up an existing installation first. Put Setup in A:. The example
+uses a temporary launch. If `VA98 /R` is already active, use `SETUP /L`
+for the last line.
 
 ```dos
 C:
@@ -37,7 +38,12 @@ EM.LIB and LLIBFP.LIB, printed `Done!` and returned to DOS.
 The resulting `C:\LIB\LLIBCE.LIB` was 224,005 bytes. This operation
 did not need the Tools disk. Full installation is a separate test.
 
-For the N6 test the compiler, linker and headers were staged in C:\
+At N10 the VA2 test repeated this procedure on a fresh 40 MB SASI
+disk with `VA98 /R` and plain `SETUP /L`. The resulting LLIBCE.LIB
+was again 224,005 bytes. With VA98 still resident, `CL /AL HELLO.C`
+and `HELLO` printed `data=4 code=4 fp=1.25` and `VA-LARGE-OK`.
+
+For these tests the compiler, linker and headers were staged in C:\
 and the librarian in C:\BINB. The library directory started empty.
 With the paths set for your installation, run `CL /AL HELLO.C` and
 then `HELLO`. The linker opened the new LLIBCE.LIB. A test with
@@ -55,16 +61,18 @@ int main(void) {
 ```
 
 The launcher provides the keyboard, GDC and timer services together.
-SETUP inherits the Ctrl-C guard, so use its own exit option to cancel.
-Resident mode leaves INT 1Ch alone.
+During a temporary launch SETUP inherits the Ctrl-C guard, so use its
+own exit option to cancel.
 
 ### Timer behavior
 
 VA98 handles PC-98 INT 1Ch AH=02h as a single delayed event. ES:BX
 points to an IRET routine. CX counts 10 ms units, with zero meaning
 65,536 units. A new request replaces the pending event. Other functions
-chain to the previous handler. VA98 restores the original vectors on
-return from EXEC, including a failed launch.
+chain to the previous handler. A temporary launch restores the
+original vectors on return from EXEC, including a failed launch.
+Resident VA98 keeps the hooks until `VA98 /U` and discards any
+outstanding event before unhooking.
 
 The VA vertical retrace interrupt (INT 0Ah) provides the clock. In the
 standard 400-line mode, one tick is about 18 ms. VA98 waits
@@ -80,10 +88,10 @@ cancels the event, including when a nested child exits.
 
 ## Earlier full SETUP test with VA98 /R
 
-Start with the following empty directories. The installer uses the
-PC-98 timer BIOS when it asks to create a missing destination. The
-resident mode leaves this call unhandled. A warning can stall for the
-same reason. SETUP creates its own subdirectories.
+This earlier test pre-created the following directories. The installer
+uses the PC-98 timer BIOS when it asks to create a missing destination.
+The resident version tested at N5 lacked timer support. SETUP creates
+its own subdirectories.
 
 ```dos
 C:
