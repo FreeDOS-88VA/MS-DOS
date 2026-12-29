@@ -15,6 +15,18 @@ Remove the old `/QC` and `/MSC` options from batch files. VA98 installs
 the same services for every filename. The child inherits a Ctrl-C
 guard during a temporary launch. Use the program's own exit command.
 
+For the bottom status line, hide the VA function key labels before
+launch and restore them on return. In a DOS batch file use the
+following lines, replacing each `<ESC>` with one literal byte 1Bh.
+The quotes protect the greater-than sign from DOS redirection.
+The final escape sequence clears the line containing the quotes.
+
+```dos
+ECHO "<ESC>[>1h"<ESC>[2K
+VA98 QC.EXE HELLO.C
+ECHO "<ESC>[>1l"<ESC>[2K
+```
+
 ## Resident mode
 
 For several QuickC sessions, install once at the DOS prompt and
@@ -27,8 +39,9 @@ QC HELLO.C
 ```
 
 After closing QuickC, run `VA98 /U` from the DOS prompt. The resident
-part takes 816 bytes including the PSP. With its DOS allocation header,
-the measured cost on both VA and VA2 is 832 bytes.
+part takes 992 bytes including the PSP. With its DOS allocation header,
+the measured cost on both VA and VA2 is 1,008 bytes.
+Before upgrading, unload the old copy with its matching VA98.COM or reboot.
 It releases its environment and closes inherited handles before staying
 resident. It leaves SW3 and the VA memory bank alone. Use a temporary
 launch for programs that inspect SW3, including Ichitaro Ver. 3. It does not
@@ -55,9 +68,25 @@ INT 1Ch, 0Ah and 2Fh for the [timer](N5-msc.md#timer-behavior).
 A temporary launch keeps these hooks only during DOS EXEC and also
 provides the [INT 6Fh subset](N1-va98.md#temporary-int-6fh-interface)
 when that vector is unused. INT 18h
-maps basic keyboard operations to VA INT 82h, reports Shift, and records AH=13h cursor positions. Other screen calls are
-incomplete. Expect incorrect Japanese character halves, colors, cursor
-display and some key mappings.
+maps basic keyboard operations to VA INT 82h, reports Shift, and records AH=13h cursor positions. Cursor display and some key mappings remain incomplete.
+
+## Direct text display
+
+QuickC writes characters to A000:0000 and attributes to A000:2000.
+The VA reads attributes at A000:8000. With stale VA attributes, whole
+lines of source could appear black on black. In normal text bank 1,
+VA98 checks the display bits of the first and last PC-98 attributes
+on INT 18h keyboard calls. When both are set, it translates color and
+reverse video for 80 × 25 cells. For matching adjacent JIS words,
+it moves the right-half flag from bit 7 to bit 15 in text memory.
+This affects applications that read the words back.
+
+When both endpoint attributes return to zero after painting, the
+vertical retrace handler resets the VA attributes to standard white
+on black. QuickC does this screen switch before running the program
+with F5. This heuristic assumes a full screen. Other attribute effects
+and restoration of custom console colors are unsupported. Applications
+that never poll the keyboard may leave the display out of date.
 
 The native μPD9002 I/O traps deliver IN to INT 7Ch and OUT to INT 7Dh.
 VA98 uses both ranges for ports 0060h and 0062h. It handles the GDC
@@ -86,7 +115,9 @@ CoBit's 1992 98IOE example.
 
 Run the synthetic tests in [N1](N1-va98.md#verification) with NASM and
 vaeg. N2PROBE checks the argument tail, immediate and DX-based I/O,
-cursor reply, a physical A key and child status. It compares interrupt
+cursor reply, a physical A key and child status. It checks repeated
+JIS conversion, all 2,000 attributes, reverse video and the return to
+standard colors on vertical retrace. It compares interrupt
 vectors, port reads, bank and SW3 before launch and after a missing
 executable, nested refusal and successful execution. The resident test
 also checks the environment and handle table after redirected installation,
@@ -120,6 +151,11 @@ brought back the editor. The same workflow worked with `VA98 /R`
 followed by `QC HELLO.C`. The attempted F10, F, X sequence did not exit
 the IDE. Source saving, debugging and physical hardware remain
 unverified. No vendor files are included.
+
+With N13, the VA2 SASI test also checked rendered screenshots from
+the installed IDE. The Japanese menu, full HELLO.C listing, help for
+`#include` via F1 and the status line were readable. F5 displayed
+`VA-QCENV-OK` with exit code 0. Return restored the editor.
 
 ## Installing from floppy disks
 

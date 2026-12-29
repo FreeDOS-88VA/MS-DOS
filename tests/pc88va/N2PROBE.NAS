@@ -121,6 +121,7 @@ query:
     mov al,0e0h
     out dx,al
     call response
+    call screen
     mov dx,ready
     mov ah,09h
     int 21h
@@ -175,3 +176,90 @@ forward:
     jmp far [cs:previous]
 previous dd 0
 resident_end:
+
+; QTEST runs both through EXEC and under /R. Save all three planes
+; above the COM image, outside the test TSR's retained prefix.
+screen:
+    mov ax,0a000h
+    mov ds,ax
+    xor si,si
+    mov di,save
+    call copy_plane
+    mov si,2000h
+    call copy_plane
+    mov si,8000h
+    call copy_plane
+    push ds
+    pop es
+    push cs
+    pop ds
+    xor di,di
+    mov ax,' '
+    call fill_plane
+    mov word [es:0],542ah
+    mov word [es:2],54aah
+    mov di,2000h
+    mov ax,0e1h
+    call fill_plane
+    mov di,8000h
+    xor ax,ax
+    call fill_plane
+    mov cx,2
+.poll:
+    push cx
+    mov ah,1
+    int 18h
+    pop cx
+    cmp word [es:0],542ah
+    jne .restore
+    cmp word [es:2],0d42ah
+    jne .restore
+    cmp word [es:2000h],0e1h
+    jne .restore
+    push cx
+    mov di,8000h
+    mov ax,70h
+    mov cx,80*25
+    repe scasw
+    pop cx
+    jne .restore
+    loop .poll
+    ; Simulate the reverse-video menu and QuickC returning to DOS.
+    mov word [es:2000h],0a5h
+    mov ah,1
+    int 18h
+    cmp word [es:8000h],54h
+    jne .restore
+    xor ax,ax
+    mov di,2000h
+    call fill_plane
+    ; Let VRTC finish before restoring the original VA attributes.
+    mov cx,8
+.wait:
+    sti
+    hlt
+    cmp word [es:8000h],70h
+    loopne .wait
+.restore:
+    pushf
+    xor di,di
+    mov si,save
+    call copy_plane
+    mov di,2000h
+    call copy_plane
+    mov di,8000h
+    call copy_plane
+    push cs
+    pop es
+    popf
+    jne fail
+    ret
+copy_plane:
+    mov cx,80*25
+    rep movsw
+    ret
+fill_plane:
+    mov cx,80*25
+    rep stosw
+    ret
+save:

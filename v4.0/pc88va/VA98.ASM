@@ -47,6 +47,7 @@ KEYBOARD:
         PUSH    ES
         STI
         CLD
+        CALL    SYNCTXT
         CMP     AH,2
         JE      MODS
         OR      AH,AH
@@ -232,6 +233,10 @@ CHAIN2F:POPF
 VRTC:   JMP     SHORT GOT0A
         DB      'VA98QC'
 GOT0A:  PUSHF
+        CMP     CS:[PAINTED],0
+        JE      TIMER
+        CALL    UNPAINT
+TIMER:
         CMP     CS:[TICKS],0
         JE      CHAIN0A
         CMP     CS:[FIRING],0
@@ -272,6 +277,88 @@ FIRE:   MOV     CS:[FIRING],1   ;Already disarmed. Callback may rearm.
         MOV     CS:[FIRING],0
 CHAIN0A:POPF
         JMP     DWORD PTR CS:[VEC0A]
+
+; QuickC restores the empty PC-98 attribute plane before running
+; a program. Drop reverse video even when keyboard polling stops.
+PAINTED DB      0
+UNPAINT:PUSH    AX
+        PUSH    DX
+        PUSH    ES
+        MOV     DX,153H
+        IN      AL,DX
+        AND     AL,0FH
+        CMP     AL,1
+        JNE     PAINTRET
+        MOV     AX,0A000H
+        MOV     ES,AX
+        MOV     AL,ES:[2000H]
+        OR      AL,ES:[2F9EH]
+        JNZ     PAINTRET
+        PUSH    CX
+        PUSH    DI
+        CLD
+        MOV     DI,8000H
+        MOV     CX,2000
+        MOV     AX,70H
+        REP     STOSW
+        MOV     CS:[PAINTED],0
+        POP     DI
+        POP     CX
+PAINTRET:
+        POP     ES
+        POP     DX
+        POP     AX
+        RET
+
+; PC-98 direct text writers use A200:0000 for attributes. Sample
+; on keyboard calls so the application has finished painting.
+SYNCTXT:
+        PUSH    AX
+        MOV     DX,153H
+        IN      AL,DX
+        AND     AL,0FH
+        CMP     AL,1
+        JNE     TXTRET
+        MOV     AX,0A000H
+        MOV     DS,AX
+        TEST    BYTE PTR DS:[2000H],1
+        JZ      TXTRET
+        TEST    BYTE PTR DS:[2F9EH],1
+        JZ      TXTRET
+        MOV     CS:[PAINTED],1
+        MOV     ES,AX
+        XOR     SI,SI
+        MOV     DI,8000H
+        MOV     CX,2000
+TXTLOOP:MOV     AL,[SI+2000H]
+        MOV     AH,AL
+        AND     AL,0E0H
+        SHR     AL,1
+        AND     AH,4
+        OR      AL,AH
+        XOR     AH,AH
+        STOSW
+        LODSW
+        ; Move the right marker only on matching JIS halves.
+        TEST    AL,80H
+        JZ      TXTNEXT
+        CMP     AH,21H
+        JB      TXTNEXT
+        CMP     AH,7EH
+        JA      TXTNEXT
+        CMP     SI,2
+        JE      TXTNEXT
+        AND     AL,7FH
+        JZ      TXTNEXT
+        CMP     AL,5EH
+        JA      TXTNEXT
+        CMP     AX,[SI-4]
+        JNE     TXTNEXT
+        OR      AH,80H
+        MOV     [SI-2],AX
+TXTNEXT:LOOP    TXTLOOP
+TXTRET: POP     AX
+        RET
 
 KEEP    EQU     ($-START+100H+15)/16
 
