@@ -1,252 +1,28 @@
         TITLE   VA98 for the NEC PC-88VA
 ; SPDX-License-Identifier: MIT
-; Supply the PC-98 640 KB memory switch value for one DOS EXEC.
+; PC-98 memory switch for one DOS EXEC and optional QuickC hooks.
 
 CODE    SEGMENT BYTE PUBLIC 'CODE'
         ASSUME  CS:CODE,DS:CODE
         ORG     100H
-START:  CLD
-        XOR     CX,CX
-        MOV     CL,BYTE PTR DS:[80H]
-        MOV     SI,81H
-        CMP     CL,126          ;Leave room for CR inside PSP.
-        JA      USAGE
-        CALL    TOKEN
-        JC      USAGE
-        CMP     BYTE PTR [BX],'/'
-        JNE     PLAIN
-        CMP     WORD PTR [BX+1],'?'
-        JE      SHOWHELP
-        MOV     AX,[BX+1]
-        OR      AX,2020H
-        CMP     AX,'cq'         ;AL='q', AH='c'.
-        JNE     USAGE
-        CMP     BYTE PTR [BX+3],0
-        JNE     USAGE
-        MOV     [QC],1
-        CALL    TOKEN
-        JC      USAGE
-        CMP     BYTE PTR [BX],'/'
-        JE      USAGE
-        MOV     [CHILD],BX
-        JCXZ    CHECKMEM
-        MOV     DI,OFFSET TAIL+1
-        MOV     AL,' '
-        STOSB
-        MOV     [TAIL],CL
-        INC     [TAIL]
-        REP     MOVSB
-        MOV     AL,13
-        STOSB
-        JMP     SHORT CHECKMEM
+START:  JMP     MAIN
 
-PLAIN:  MOV     [CHILD],BX
-        CALL    TOKEN
-        JC      CHECKMEM
-USAGE:  MOV     AL,1
-        JMP     SHORT HELP
-SHOWHELP:
-        CALL    TOKEN
-        JNC     USAGE
-        XOR     AL,AL
-HELP:   MOV     DX,OFFSET HELPMSG
-        JMP     REPORT
-
-; Consume one whitespace-delimited token into DS:BX, leaving SI/CX
-; immediately after the first delimiter. CF means no token remains.
-TOKEN:  JCXZ    NONELEFT
-        LODSB
-        DEC     CX
-        CMP     AL,' '
-        JE      TOKEN
-        CMP     AL,9
-        JE      TOKEN
-        MOV     BX,SI
-        DEC     BX
-SCAN:   JCXZ    TOKENEND
-        LODSB
-        DEC     CX
-        CMP     AL,' '
-        JE      DELIM
-        CMP     AL,9
-        JNE     SCAN
-DELIM:  DEC     SI
-TOKENEND:
-        MOV     BYTE PTR [SI],0
-        INC     SI
-        CLC
-        RET
-NONELEFT:
-        STC
-        RET
-
-; VAIO probes installed conventional RAM at boot. Follow the DOS MCB
-; chain to its end, since free space alone cannot tell us that size.
-CHECKMEM:
-        MOV     AH,52H
-        INT     21H
-        MOV     AX,ES:[BX-2]
-NEXTMCB:CMP     AX,0A000H
-        JAE     BADMEM
-        MOV     ES,AX
-        ADD     AX,ES:[3]
-        JC      BADMEM
-        INC     AX
-        JZ      BADMEM
-        CMP     BYTE PTR ES:[0],'M'
-        JE      NEXTMCB
-        CMP     BYTE PTR ES:[0],'Z'
-        JNE     BADMEM
-        CMP     AX,0A000H
-        JE      SHRINK
-BADMEM: MOV     DX,OFFSET MEMMSG
-        JMP     FAILURE
-
-; Keep a private stack below the end of the resized PSP block.
-SHRINK: MOV     SP,OFFSET STKTOP
-        PUSH    CS
-        POP     ES
-        MOV     BX,OFFSET STKTOP+15
-        MOV     CL,4
-        SHR     BX,CL
-        MOV     AH,4AH
-        INT     21H
-        JNC     RESIZED
-        JMP     EXECERR
-RESIZED:
-        MOV     [TAILSEG],DS
-        MOV     [FCB1SEG],DS
-        MOV     [FCB2SEG],DS
-        PUSHF
-        CLI
-        MOV     DX,153H
-        IN      AL,DX
-        MOV     [OLDMAP],AL
-        AND     AL,0FH
-        CMP     AL,1
-        JE      SETSW
-        POPF
-        MOV     DX,OFFSET MAPMSG
-        JMP     FAILURE
-
-SETSW:  CMP     [QC],0
-        JE      DOSW
-        CALL    INSTALL
-        JNC     DOSW
-        POPF
-        MOV     DX,OFFSET BUSYMSG
-        JMP     FAILURE
-DOSW:   MOV     AX,0A000H
-        MOV     ES,AX
-        MOV     AL,ES:[3FEAH]
-        MOV     [OLDSW],AL
-        AND     AL,0F8H
-        OR      AL,4
-        MOV     ES:[3FEAH],AL
-        POPF
-        PUSH    DS
-        POP     ES
-        MOV     BX,OFFSET PARAMS
-        MOV     DX,[CHILD]
-        MOV     AX,4B00H
-        INT     21H
-
-; Restore the original mapping before accessing SW3. Preserve EXEC's
-; carry across cleanup, including the file-not-found path.
-        PUSHF
-        CLI
-        PUSH    CS
-        POP     DS
-        CMP     [QC],0
-        JE      RESTMAP
-        MOV     DX,0FFEFH
-        XOR     AL,AL
-        OUT     DX,AL
-        CALL    VECTORS
-RESTMAP:MOV     DX,153H
-        MOV     AL,[OLDMAP]
-        OUT     DX,AL
-        MOV     AX,0A000H
-        MOV     ES,AX
-        MOV     AL,[OLDSW]
-        MOV     ES:[3FEAH],AL
-        PUSH    DS
-        POP     ES
-        POPF
-        JC      EXECERR
-        MOV     AH,4DH
-        INT     21H
-        MOV     AH,4CH
-        INT     21H
-
-EXECERR:MOV     DX,OFFSET EXECMSG
-FAILURE:MOV     AL,1
-REPORT: PUSH    AX
-        MOV     AH,9
-        INT     21H
-        POP     AX
-        MOV     AH,4CH
-        INT     21H
-
-; /QC assumes exclusive use of the write-only VA trap registers,
-; disabled on entry. Both vector exchanges run with interrupts off.
-INSTALL:
-        CLD
-        XOR     AX,AX
-        MOV     ES,AX
-        LES     DI,ES:[7CH*4]
-        MOV     SI,OFFSET MARKER
-        ADD     DI,2
-        MOV     CX,6
-        REPE    CMPSB
-        STC
-        JE      ACTIVE
-        MOV     [SEG18],CS
-        MOV     [SEG7C],CS
-        MOV     [SEG7D],CS
-        CALL    VECTORS
-        MOV     DX,0FFE0H
-        MOV     SI,OFFSET PORTS
-        MOV     CX,8
-SETIO:  LODSB
-        OUT     DX,AL
-        INC     DX
-        LOOP    SETIO
-        MOV     DX,0FFEFH
-        MOV     AL,3
-        OUT     DX,AL
-        CLC
-ACTIVE: RET
-
-VECTORS:
-        CLD
-        XOR     AX,AX
-        MOV     ES,AX
-        MOV     SI,OFFSET VEC18
-        MOV     DI,18H*4
-        MOV     CX,2
-        CALL    EXCHANGE
-        MOV     DI,7CH*4
-        MOV     CX,4
-EXCHANGE:
-        LODSW
-        XCHG    AX,ES:[DI]
-        MOV     [SI-2],AX
-        ADD     DI,2
-        LOOP    EXCHANGE
-        RET
-
+; Only this prefix and the PSP survive DOS function 31h. All three
+; entry points have a short jump over the same identification string.
 VEC18   DW      OFFSET BIOS18
 SEG18   DW      0
 VEC7C   DW      OFFSET TRAP7C
 SEG7C   DW      0
 VEC7D   DW      OFFSET TRAP7D
 SEG7D   DW      0
-PORTS   DW      60H,60H,62H,62H
+OWNER   DW      0
+MODE    DB      0
 
 ; QuickC uses only a subset of PC-98 INT 18h. Unsupported calls
 ; return unchanged. DX is a byte offset, GDC returns a word offset.
-BIOS18: CMP     AH,2
+BIOS18: JMP     SHORT GOT18
+        DB      'VA98QC'
+GOT18:  CMP     AH,2
         JBE     KEYBOARD
         CMP     AH,5
         JE      KEYBOARD
@@ -322,7 +98,9 @@ GOT7C:  CALL    DECODE
         JC      OTHER7C
         IRET
 OTHER7C:JMP     DWORD PTR CS:[VEC7C]
-TRAP7D: CALL    DECODE
+TRAP7D: JMP     SHORT GOT7D
+        DB      'VA98QC'
+GOT7D:  CALL    DECODE
         JC      OTHER7D
         IRET
 OTHER7D:JMP     DWORD PTR CS:[VEC7D]
@@ -389,6 +167,415 @@ FINISH: POP     CX
         POP     BP
         RET
 
+KEEP    EQU     ($-START+100H+15)/16
+
+MAIN:   CLD
+        XOR     CX,CX
+        MOV     CL,BYTE PTR DS:[80H]
+        MOV     SI,81H
+        CMP     CL,126          ;Leave room for CR inside PSP.
+        JA      USAGE
+        CALL    TOKEN
+        JC      USAGE
+        CMP     BYTE PTR [BX],'/'
+        JNE     PLAIN
+        CMP     WORD PTR [BX+1],'?'
+        JE      SHOWHELP
+        MOV     AX,[BX+1]
+        OR      AX,2020H
+        CMP     AX,'cq'         ;AL='q', AH='c'.
+        JNE     OPTION
+        CMP     BYTE PTR [BX+3],0
+        JNE     USAGE
+        MOV     [QC],1
+        CALL    TOKEN
+        JC      USAGE
+        CMP     BYTE PTR [BX],'/'
+        JE      USAGE
+        MOV     [CHILD],BX
+        JCXZ    TOCHECK
+        MOV     DI,OFFSET TAIL+1
+        MOV     AL,' '
+        STOSB
+        MOV     [TAIL],CL
+        INC     [TAIL]
+        REP     MOVSB
+        MOV     AL,13
+        STOSB
+TOCHECK:JMP     CHECKMEM
+
+PLAIN:  MOV     [CHILD],BX
+        CALL    TOKEN
+        JC      TOCHECK
+USAGE:  MOV     AL,1
+        JMP     SHORT HELP
+SHOWHELP:
+        CALL    TOKEN
+        JNC     USAGE
+        XOR     AL,AL
+HELP:   MOV     DX,OFFSET HELPMSG
+        JMP     REPORT
+
+OPTION: CMP     AH,20H          ;Case fold turned NUL into space.
+        JNE     USAGE
+        MOV     [MODE],AL
+        CALL    TOKEN
+        JNC     USAGE
+        MOV     AL,[MODE]
+        CMP     AL,'r'
+        JE      CHECKMEM
+        CMP     AL,'s'
+        JE      MANAGE
+        CMP     AL,'u'
+        JNE     USAGE
+MANAGE: JMP     STATUS
+
+; Consume one whitespace-delimited token into DS:BX, leaving SI/CX
+; immediately after the first delimiter. CF means no token remains.
+TOKEN:  JCXZ    NONELEFT
+        LODSB
+        DEC     CX
+        CMP     AL,' '
+        JE      TOKEN
+        CMP     AL,9
+        JE      TOKEN
+        MOV     BX,SI
+        DEC     BX
+SCAN:   JCXZ    TOKENEND
+        LODSB
+        DEC     CX
+        CMP     AL,' '
+        JE      DELIM
+        CMP     AL,9
+        JNE     SCAN
+DELIM:  DEC     SI
+TOKENEND:
+        MOV     BYTE PTR [SI],0
+        INC     SI
+        CLC
+        RET
+NONELEFT:
+        STC
+        RET
+
+; VAIO probes installed conventional RAM at boot. Follow the DOS MCB
+; chain to its end, since free space alone cannot tell us that size.
+CHECKMEM:
+        MOV     AH,52H
+        INT     21H
+        MOV     AX,ES:[BX-2]
+NEXTMCB:CMP     AX,0A000H
+        JAE     BADMEM
+        MOV     ES,AX
+        ADD     AX,ES:[3]
+        JC      BADMEM
+        INC     AX
+        JZ      BADMEM
+        CMP     BYTE PTR ES:[0],'M'
+        JE      NEXTMCB
+        CMP     BYTE PTR ES:[0],'Z'
+        JNE     BADMEM
+        CMP     AX,0A000H
+        JE      SHRINK
+BADMEM: MOV     DX,OFFSET MEMMSG
+        JMP     FAILURE
+
+; Keep a private stack below the end of the resized PSP block.
+SHRINK: CMP     [MODE],'r'
+        JNE     LAUNCH
+        JMP     RESIDE
+LAUNCH: MOV     SP,OFFSET STKTOP
+        PUSH    CS
+        POP     ES
+        MOV     BX,OFFSET STKTOP+15
+        MOV     CL,4
+        SHR     BX,CL
+        MOV     AH,4AH
+        INT     21H
+        JNC     RESIZED
+        JMP     EXECERR
+RESIZED:
+        MOV     [TAILSEG],DS
+        MOV     [FCB1SEG],DS
+        MOV     [FCB2SEG],DS
+        PUSHF
+        CLI
+        MOV     DX,153H
+        IN      AL,DX
+        MOV     [OLDMAP],AL
+        AND     AL,0FH
+        CMP     AL,1
+        JE      SETSW
+        POPF
+        MOV     DX,OFFSET MAPMSG
+        JMP     FAILURE
+
+SETSW:  CMP     [QC],0
+        JE      DOSW
+        CALL    INSTALL
+        JNC     DOSW
+        POPF
+        JMP     FAILURE
+DOSW:   MOV     AX,0A000H
+        MOV     ES,AX
+        MOV     AL,ES:[3FEAH]
+        MOV     [OLDSW],AL
+        AND     AL,0F8H
+        OR      AL,4
+        MOV     ES:[3FEAH],AL
+        POPF
+        PUSH    DS
+        POP     ES
+        MOV     BX,OFFSET PARAMS
+        MOV     DX,[CHILD]
+        MOV     AX,4B00H
+        INT     21H
+
+; Restore the original mapping before accessing SW3. Preserve EXEC's
+; carry across cleanup, including the file-not-found path.
+        PUSHF
+        CLI
+        PUSH    CS
+        POP     DS
+        CMP     [QC],0
+        JE      RESTMAP
+        CALL    REMOVE
+RESTMAP:MOV     DX,153H
+        MOV     AL,[OLDMAP]
+        OUT     DX,AL
+        MOV     AX,0A000H
+        MOV     ES,AX
+        MOV     AL,[OLDSW]
+        MOV     ES:[3FEAH],AL
+        PUSH    DS
+        POP     ES
+        POPF
+        JC      EXECERR
+        MOV     AH,4DH
+        INT     21H
+        MOV     AH,4CH
+        INT     21H
+
+EXECERR:MOV     DX,OFFSET EXECMSG
+FAILURE:MOV     AL,1
+REPORT: PUSH    AX
+        MOV     AH,9
+        INT     21H
+        POP     AX
+        MOV     AH,4CH
+        INT     21H
+
+; Free our inherited environment before installing. Do no console I/O
+; between installing the hooks and staying resident (Ctrl-Break).
+RESIDE: MOV     AX,DS:[2CH]
+        OR      AX,AX
+        JZ      NOENV
+        MOV     ES,AX
+        MOV     AH,49H
+        INT     21H
+        JC      FREEERR
+        MOV     WORD PTR DS:[2CH],0
+NOENV:  CALL    GUARDBREAK
+        PUSHF
+        CLI
+        CALL    LOOKUP
+        JC      REJECT
+        POPF
+        CALL    CLOSEFILES
+        JC      LATEERR
+        PUSHF
+        CLI
+        CALL    INSTALL         ;Recheck after DOS calls with IF set.
+        JNC     STAY
+        POPF
+LATEERR:MOV     AX,4C01H        ;Standard output may already be closed.
+        INT     21H
+STAY:   POPF
+        MOV     DX,KEEP
+        MOV     AX,3100H
+        INT     21H
+
+; BREAK ON can invoke INT 23h on entry to 31h or 49h. Let those
+; calls continue. DOS restores the PSP's saved INT 23h on exit.
+GUARDBREAK:
+        MOV     DX,OFFSET IGNORE
+        MOV     AX,2523H
+        INT     21H
+        RET
+
+STATUS: CMP     [MODE],'u'
+        JNE     QUERY
+        CALL    GUARDBREAK
+QUERY:  PUSHF
+        CLI
+        CALL    LOOKUP
+        JNC     REJECT
+        CMP     DX,OFFSET DUPMSG
+        JNE     REJECT
+        CMP     [MODE],'u'
+        JE      UNLOAD
+        POPF
+        MOV     DX,OFFSET ONMSG
+        JMP     SHORT SUCCESS
+REJECT: POPF
+        JMP     FAILURE
+
+; Only use the saved vectors after checking all three live entries,
+; the resident PSP and its MCB. DOS free runs after restoring flags.
+UNLOAD: PUSH    DS
+        MOV     DS,BP
+        CALL    REMOVE
+        POP     DS
+        MOV     ES,BP
+        POPF
+        MOV     AH,49H
+        INT     21H
+        JC      FREEERR
+        MOV     DX,OFFSET GONEMSG
+SUCCESS:XOR     AL,AL
+        JMP     REPORT
+FREEERR:MOV     DX,OFFSET FREEMSG
+        JMP     FAILURE
+
+; Function 31h skips DOS_ABORT, so release our inherited references
+; using the PSP handle count and table pointer. Close stdin last.
+CLOSEFILES:
+        MOV     BX,DS:[32H]
+NEXTFILE:
+        OR      BX,BX
+        JZ      CLOSED
+        DEC     BX
+        LES     DI,DS:[34H]
+        CMP     BYTE PTR ES:[BX+DI],0FFH
+        JE      NEXTFILE
+        MOV     AH,3EH
+        INT     21H
+        JNC     NEXTFILE
+CLOSED: RET
+
+; CF clear if absent. CF set with DX identifying the state otherwise.
+; Even one visible signature prevents overwriting a partly hidden set.
+LOOKUP: CLD
+        XOR     BP,BP
+        XOR     BX,BX
+        MOV     SI,OFFSET VEC18
+        MOV     DI,18H*4
+        CALL    PROBE
+        MOV     DI,7CH*4
+        CALL    PROBE
+        MOV     DI,7DH*4
+        CALL    PROBE
+        MOV     DX,OFFSET OFFMSG
+        OR      BX,BX
+        JZ      ABSENT
+        MOV     DX,OFFSET BADMSG
+        CMP     BX,3
+        JNE     PRESENT
+        CMP     BP,10H
+        JB      PRESENT
+        CMP     BP,0A000H-KEEP
+        JA      PRESENT
+        MOV     ES,BP
+        CMP     ES:[OWNER],BP
+        JNE     PRESENT
+        CMP     WORD PTR ES:[0],20CDH
+        JNE     PRESENT
+        CMP     ES:[MODE],0
+        JE      WRAPPED
+        CMP     ES:[MODE],'r'
+        JNE     PRESENT
+        MOV     AX,BP
+        ADD     AX,KEEP
+        CMP     ES:[2],AX
+        JNE     PRESENT
+        MOV     AX,BP
+        DEC     AX
+        MOV     ES,AX
+        CMP     BYTE PTR ES:[0],'M'
+        JE      MCBOK
+        CMP     BYTE PTR ES:[0],'Z'
+        JNE     PRESENT
+MCBOK:  CMP     ES:[1],BP
+        JNE     PRESENT
+        CMP     WORD PTR ES:[3],KEEP
+        JNE     PRESENT
+        MOV     DX,OFFSET DUPMSG
+        JMP     SHORT PRESENT
+WRAPPED:MOV     DX,OFFSET BUSYMSG
+PRESENT:STC
+ABSENT: RET
+
+; BL counts signatures, BH flags a foreign layout or mixed segments.
+PROBE:  XOR     AX,AX
+        MOV     ES,AX
+        LES     DI,ES:[DI]
+        MOV     AX,DI
+        ADD     DI,2
+        PUSH    SI
+        MOV     SI,OFFSET MARKER
+        MOV     CX,6
+        REPE    CMPSB
+        POP     SI
+        JNE     ADVANCE
+        INC     BL
+        CMP     AX,[SI]
+        JNE     MISMATCH
+        MOV     AX,ES
+        CMP     BL,1
+        JNE     SAMEPSP
+        MOV     BP,AX
+SAMEPSP:CMP     AX,BP
+        JE      ADVANCE
+MISMATCH:MOV    BH,1
+ADVANCE:ADD     SI,4
+        RET
+
+; Both modes require exclusive use of the write-only VA trap registers,
+; disabled on entry. All vector exchanges run with interrupts off.
+INSTALL:
+        CALL    LOOKUP
+        JC      ACTIVE
+        MOV     [OWNER],CS
+        MOV     [SEG18],CS
+        MOV     [SEG7C],CS
+        MOV     [SEG7D],CS
+        CALL    VECTORS
+        MOV     DX,0FFE0H
+        MOV     SI,OFFSET PORTS
+        MOV     CX,8
+SETIO:  LODSB
+        OUT     DX,AL
+        INC     DX
+        LOOP    SETIO
+        MOV     DX,0FFEFH
+        MOV     AL,3
+        OUT     DX,AL
+        CLC
+ACTIVE: RET
+
+REMOVE: MOV     DX,0FFEFH
+        XOR     AL,AL
+        OUT     DX,AL
+
+VECTORS:
+        CLD
+        XOR     AX,AX
+        MOV     ES,AX
+        MOV     SI,OFFSET VEC18
+        MOV     DI,18H*4
+        MOV     CX,2
+        CALL    EXCHANGE
+        MOV     DI,7CH*4
+        MOV     CX,4
+EXCHANGE:
+        LODSW
+        XCHG    AX,ES:[DI]
+        MOV     [SI-2],AX
+        ADD     DI,2
+        LOOP    EXCHANGE
+        RET
+
+PORTS   DW      60H,60H,62H,62H
 QC      DB      0
 CHILD   DW      0
 OLDMAP  DB      0
@@ -403,7 +590,14 @@ FCB2SEG DW      0
 BLANKFCB DB     0,11 DUP (' '),25 DUP (0)
 TAIL    DB      0,13,126 DUP (0)
 HELPMSG DB      'Usage: VA98 program.COM (one filename, no arguments)',13,10
-        DB      '       VA98 /QC program.EXE [arguments]',13,10,'$'
+        DB      '       VA98 /QC program.EXE [arguments]',13,10
+        DB      '       VA98 /R (install), /S (status), /U (remove)',13,10,'$'
+ONMSG   DB      'VA98 resident active.',13,10,'$'
+OFFMSG  DB      'VA98 inactive.',13,10,'$'
+GONEMSG DB      'VA98 removed.',13,10,'$'
+DUPMSG  DB      'VA98 already resident.',13,10,'$'
+BADMSG  DB      'VA98 vectors or owner changed.',13,10,'$'
+FREEMSG DB      'VA98 could not free memory.',13,10,'$'
 BUSYMSG DB      'VA98 /QC is already active.',13,10,'$'
 MEMMSG  DB      'VA98 requires 640 KB of conventional memory.',13,10,'$'
 MAPMSG  DB      'VA98 requires the normal text memory mapping.',13,10,'$'

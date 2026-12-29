@@ -38,6 +38,12 @@ from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
+For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
+keyboard and cursor support. Use `VA98 /QC QC.EXE HELLO.C` for a
+single launch, or `VA98 /R` to install, `VA98 /S` to check and
+`VA98 /U` to remove the resident handlers. Both modes need exclusive
+use of the VA I/O traps.
+
 At an empty COMMAND prompt, press **Up** to [recall the previous
 nonblank command](docs/X4/history.md). On a nonempty line, **Ctrl+B**
 moves back one character and **Ctrl+A** moves to the beginning.
