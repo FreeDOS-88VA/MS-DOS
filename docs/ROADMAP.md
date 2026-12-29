@@ -637,6 +637,9 @@ on the same VA configuration before and after the change.
 - [N12 — editor and raw input](N1-va98.md#editor-display) shows typed
   letters and digits across two lines on vaeg VA and VA2. The temporary
   launcher maps two graphics planes and returns raw key status.
+- [N13 — QuickC direct text display](N2-quickc.md#direct-text-display)
+  translates PC-98 color, reverse video and Japanese right halves in
+  both launch modes. Check F1, F5 and editor return on the VA2 SASI disk.
 - Next investigate missing Japanese glyphs and the PC-98 character
   generator ports. Check JFP conversion separately. Exclude both ATOK6
   drivers.

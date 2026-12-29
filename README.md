@@ -44,7 +44,7 @@ and digits on vaeg VA and VA2. Some Japanese labels appear as boxes.
 Japanese conversion, saving and normal exit remain unverified.
 
 For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
-keyboard and cursor support. Use `VA98 QC.EXE HELLO.C` for a
+keyboard, cursor and direct text display support. Use `VA98 QC.EXE HELLO.C` for a
 single launch, or `VA98 /R` to install, `VA98 /S` to check and
 `VA98 /U` to remove the resident handlers. Both modes need exclusive
 use of the VA I/O traps.
