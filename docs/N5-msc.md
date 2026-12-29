@@ -6,11 +6,69 @@ Mount writable copies of the Setup, Library and Utility disks in A:
 when requested. The original application binaries require no patches.
 No application files or disk images are included.
 
-## Before SETUP
+## Large-model library with SETUP /L
+
+Use the N6 version of VA98.COM and the Japanese MS-C 5.1A Setup and
+Library disks. The example assumes LIB.EXE from the Utility disk is
+already in C:\BINB. Start with an empty C:\LIB on a disposable disk or
+back up an existing installation first. Make sure no VA98 instance
+is resident (use `VA98 /U` if needed). Put Setup in A:.
+
+```dos
+C:
+CD \
+PATH C:\BINB;C:\BINR;C:\
+SET LIB=C:\LIB
+A:
+C:\VA98.COM /MSC SETUP.EXE /L
+```
+
+1. Enter `A:` for the source. Choose combined libraries, DOS real
+   mode and Emulator. Leave OS/2 protected mode, 8087 and Altmath off.
+2. Set Small, Medium and Compact to N and Large to Y. Choose DOS
+   default names and keep the component libraries. Leave the FORTRAN
+   and legacy SETARGV options off.
+3. Answer N to the questions about changing settings. Confirm
+   `C:\LIB` as the destination. Insert the Library disk when requested
+   and press Return. Press Return again at the combination prompt.
+
+SETUP launched Library Manager 3.11, combined LLIBCR.LIB, LIBH.LIB,
+EM.LIB and LLIBFP.LIB, printed `Done!` and returned to DOS.
+The resulting `C:\LIB\LLIBCE.LIB` was 224,005 bytes. This operation
+did not need the Tools disk. Full installation is a separate test.
+
+For the N6 test the compiler, linker and headers were staged in C:\
+and the librarian in C:\BINB. The library directory started empty.
+With the paths set for your installation, run `CL /AL HELLO.C` and
+then `HELLO`. The linker opened the new LLIBCE.LIB. A test with
+`sizeof(char *)`, a function pointer and `printf` printed
+`data=4 code=4 fp=1.25`. The compiler warned C4046 for `&main` in
+the first test. This second test compiled without warnings with
+`CL /AL SIZE.C` and printed `LARGE-OK`:
+
+```c
+int main(void) {
+    int (*fn)(void) = main;
+    if (sizeof(fn) == 4 && sizeof(char *) == 4) puts("LARGE-OK");
+    return 0;
+}
+```
+
+The `/MSC` option is a temporary wrapper for SETUP. It includes
+the keyboard and GDC hooks of `/QC`. For PC-98 INT 1Ch AH=02h it
+delivers one callback at ES:BX immediately using the interrupt frame.
+It ignores the CX delay and has no pending event after the call.
+Use it only for programs that accept synchronous delivery. Other
+functions chain to the previous handler. VA98 restores the vector
+after EXEC returns, including a failed launch. SETUP inherits the
+Ctrl-C guard, so use its own exit option to cancel. Resident mode
+and `/QC` leave INT 1Ch alone.
+
+## Earlier full SETUP test with VA98 /R
 
 Start with the following empty directories. The installer uses the
-PC-98 timer BIOS when it asks to create a missing destination. VA98
-does not implement that timer service. A warning can stall for the
+PC-98 timer BIOS when it asks to create a missing destination. The
+resident mode leaves this call unhandled. A warning can stall for the
 same reason. SETUP creates its own subdirectories.
 
 ```dos
@@ -87,7 +145,7 @@ Library Manager 3.11 produced a 209,613-byte SLIBCE.LIB. C Optimizing
 Compiler 5.10 and Overlay Linker 3.65 produced HELLO.EXE. The program
 printed VA-MSC-OK and returned to DOS. This test exercises stdio only.
 
-## Library-only SETUP
+## Library-only SETUP before N6
 
 A separate boot of the three-disk installation used PATH with BINR
 and BINB, LIB set to C:\LIB, and `A:\SETUP /L` from the Setup disk.
