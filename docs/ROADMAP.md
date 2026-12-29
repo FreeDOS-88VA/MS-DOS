@@ -604,6 +604,8 @@ on the same VA configuration before and after the change.
   program. Gate on VA and VA2 with Japanese and English builds, including
   refusal at 512 KiB. Use an unmodified local Ichitaro Ver. 3 launcher
   to check the transition from the memory diagnostic to input detection.
+- [N2 — QuickC](N2-quickc.md) adds an opt-in keyboard and cursor query
+  handler using native I/O traps. Test F5 on a 40 MB SASI guest.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.

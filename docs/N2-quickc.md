@@ -1,0 +1,70 @@
+# QuickC 2.0 on VA DOS
+
+On a 640 KiB VA with the normal text mapping, run the following
+from the directory containing QC.EXE. Configure LIB, INCLUDE and PATH
+for your own installation first.
+
+```dos
+VA98 /QC QC.EXE HELLO.C
+```
+
+VA98 passes the remaining command line to the application. Use the
+actual executable name including the extension. The two default FCBs
+are blank. Plain [VA98 JXW.COM](N1-va98.md) keeps its original behavior.
+
+## Scope
+
+The /QC option installs three temporary interrupt handlers for one DOS
+EXEC. INT 18h maps basic keyboard operations to VA INT 82h, reports
+Shift, and records AH=13h cursor positions. Other screen calls are
+incomplete. Expect incorrect Japanese character halves, colors, cursor
+display and some key mappings.
+
+The native μPD9002 I/O traps deliver IN to INT 7Ch and OUT to INT 7Dh.
+VA98 uses both ranges for ports 0060h and 0062h. It handles the GDC
+E0h cursor query with a five-byte response derived from the last BIOS
+cursor position. This small subset does not emulate a complete GDC.
+Without it, the VA2 test read FFFFh and QuickC's screen restoration
+divided by 80 with an 8-bit quotient, causing overflow and R6003.
+
+Use only with the I/O traps disabled and available exclusively to VA98.
+The range and control registers are write-only. When EXEC returns, even
+on load failure, VA98 disables trapping and restores all three vectors,
+the text mapping and SW3. It cannot recover another owner's range
+settings. Do not run TSR installers as children. A hung application or
+a reset prevents cleanup.
+
+The implementation is independent. It requires no MSE, 98IOE binaries
+or changes to QuickC. The native trap interface is also illustrated by
+CoBit's 1992 98IOE example.
+
+## Test procedure
+
+Run the synthetic tests in [N1](N1-va98.md#verification) with NASM and
+vaeg. N2PROBE checks the argument tail, immediate and DX-based I/O,
+cursor reply, a physical A key and child status. It compares interrupt
+vectors, port reads, bank and SW3 before launch and after a missing
+executable, nested refusal and successful execution.
+
+For the separate local application test, use a disposable 40 MB SASI
+disk on a VA2 with 640 KiB and zero 2TD drives. The disk was C: with
+those settings. The Japanese QuickC 2.0 files were manually staged
+from private media. For this test only, the tools, standard headers
+and libraries were in the root. The following built the small-model
+library and opened a source file containing a main function that calls
+puts("VA-QC-OK") and returns zero.
+
+```dos
+PATH C:\
+SET INCLUDE=C:\
+SET LIB=C:\
+COPY SLIBC.LIB SLIBCE.LIB
+LIB SLIBCE.LIB +SLIBFP.LIB +EM.LIB;
+VA98 /QC QC.EXE HELLO.C
+```
+
+In vaeg the editor accepted A and Backspace, F5 built and ran HELLO.EXE,
+the program printed VA-QC-OK and exited with status 0, and Return
+brought back the editor. The attempted F10, F, X sequence did not exit
+the IDE. Full SETUP, source saving, debugging and physical hardware
+remain unverified. No vendor files are included.

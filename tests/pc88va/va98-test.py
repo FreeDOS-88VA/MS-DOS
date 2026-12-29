@@ -1,9 +1,43 @@
-"""Verify temporary SW3 mapping and DOS EXEC status on disposable VA disks."""
+"""Verify temporary SW3, keyboard and I/O handling on disposable VA disks."""
 import argparse
 from pathlib import Path
 import subprocess
 
-from command_test import disk, run, scratch_dir, system_files
+from command_test import disk, inspect_disk, path, run, scratch_dir, system_files
+from keyboard_test import Keyboard
+
+
+def quickc(sector, files, root, model):
+    probe = root / 'QTEST.COM'
+    subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name('N2PROBE.NAS'),
+                    '-o', probe], check=True)
+    commands = [
+        'QTEST >BEFORE.BIN',
+        'VA98 /QC ABSENT.EXE HELLO.C',
+        'IF ERRORLEVEL 2 GOTO END', 'IF NOT ERRORLEVEL 1 GOTO END',
+        'QTEST >MISSING.BIN',
+        'VA98 /QC VA98.COM /QC QTEST.COM HELLO.C X',
+        'IF ERRORLEVEL 2 GOTO END', 'IF NOT ERRORLEVEL 1 GOTO END',
+        'QTEST >NESTED.BIN',
+        'VA98 /qc QTEST.COM HELLO.C X',
+        'IF ERRORLEVEL 43 GOTO END', 'IF NOT ERRORLEVEL 42 GOTO END',
+        'QTEST >AFTER.BIN', 'ECHO QC OK', ':END',
+    ]
+    out = root / 'qc'
+    keys = Keyboard(2100)
+    keys.keys('A', delay=700)
+    media = disk(sector, files + [(probe.name, probe.read_bytes(), 32)], commands)
+    _, shots = keys.run(out, model, media, ram=640)
+    if ('VA98 /QC is already active.' not in shots['boot'].splitlines()
+            or not shots['boot'].endswith('QC READY')
+            or 'QC OK' not in shots['end'].splitlines()):
+        raise SystemExit('QuickC probe failed, see ' + str(out / 'screens.txt'))
+    contents, _ = inspect_disk(out / 'boot.d88')
+    before = contents[path('BEFORE.BIN')]
+    if len(before) != 16 or any(contents[path(name + '.BIN')] != before
+                                for name in ('MISSING', 'NESTED', 'AFTER')):
+        raise SystemExit('VA98 left changed vectors or active I/O traps')
+    print(f'PASS {model} /QC arguments, keyboard, GDC, cleanup')
 
 
 def main():
@@ -18,6 +52,7 @@ def main():
     subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name('N1PROBE.NAS'),
                     '-o', probe], check=True)
     files.append((probe.name, probe.read_bytes(), 32))
+    quickc(sector, files, root, args.model)
     for ram in (640, 512):
         commands = ['VA98 /?', 'IF ERRORLEVEL 1 GOTO END',
                     'PROBE S', 'IF ERRORLEVEL 1 GOTO END',

@@ -9,42 +9,76 @@ START:  CLD
         XOR     CX,CX
         MOV     CL,BYTE PTR DS:[80H]
         MOV     SI,81H
-        JCXZ    USAGE
-LEAD:   LODSB
-        CMP     AL,' '
-        JE      BLANK
-        CMP     AL,9
-        JNE     FOUND
-BLANK:  LOOP    LEAD
-        JMP     SHORT USAGE
-FOUND:  DEC     SI
-        MOV     [CHILD],SI
-SCAN:   LODSB
-        CMP     AL,' '
-        JE      TRAIL
-        CMP     AL,9
-        JE      TRAIL
-        LOOP    SCAN
-        MOV     BYTE PTR [SI],0
-        JMP     SHORT PARSED
-TRAIL:  MOV     BYTE PTR [SI-1],0
-        DEC     CX
-        JZ      PARSED
-        LODSB
-        CMP     AL,' '
-        JE      TRAIL
-        CMP     AL,9
-        JE      TRAIL
+        CMP     CL,126          ;Leave room for CR inside PSP.
+        JA      USAGE
+        CALL    TOKEN
+        JC      USAGE
+        CMP     BYTE PTR [BX],'/'
+        JNE     PLAIN
+        CMP     WORD PTR [BX+1],'?'
+        JE      SHOWHELP
+        MOV     AX,[BX+1]
+        OR      AX,2020H
+        CMP     AX,'cq'         ;AL='q', AH='c'.
+        JNE     USAGE
+        CMP     BYTE PTR [BX+3],0
+        JNE     USAGE
+        MOV     [QC],1
+        CALL    TOKEN
+        JC      USAGE
+        CMP     BYTE PTR [BX],'/'
+        JE      USAGE
+        MOV     [CHILD],BX
+        JCXZ    CHECKMEM
+        MOV     DI,OFFSET TAIL+1
+        MOV     AL,' '
+        STOSB
+        MOV     [TAIL],CL
+        INC     [TAIL]
+        REP     MOVSB
+        MOV     AL,13
+        STOSB
+        JMP     SHORT CHECKMEM
+
+PLAIN:  MOV     [CHILD],BX
+        CALL    TOKEN
+        JC      CHECKMEM
 USAGE:  MOV     AL,1
         JMP     SHORT HELP
-PARSED: MOV     SI,[CHILD]
-        CMP     BYTE PTR [SI],'/'
-        JNE     CHECKMEM
-        CMP     WORD PTR [SI+1],'?'
-        JNE     USAGE
+SHOWHELP:
+        CALL    TOKEN
+        JNC     USAGE
         XOR     AL,AL
 HELP:   MOV     DX,OFFSET HELPMSG
         JMP     REPORT
+
+; Consume one whitespace-delimited token into DS:BX, leaving SI/CX
+; immediately after the first delimiter. CF means no token remains.
+TOKEN:  JCXZ    NONELEFT
+        LODSB
+        DEC     CX
+        CMP     AL,' '
+        JE      TOKEN
+        CMP     AL,9
+        JE      TOKEN
+        MOV     BX,SI
+        DEC     BX
+SCAN:   JCXZ    TOKENEND
+        LODSB
+        DEC     CX
+        CMP     AL,' '
+        JE      DELIM
+        CMP     AL,9
+        JNE     SCAN
+DELIM:  DEC     SI
+TOKENEND:
+        MOV     BYTE PTR [SI],0
+        INC     SI
+        CLC
+        RET
+NONELEFT:
+        STC
+        RET
 
 ; VAIO probes installed conventional RAM at boot. Follow the DOS MCB
 ; chain to its end, since free space alone cannot tell us that size.
@@ -77,7 +111,9 @@ SHRINK: MOV     SP,OFFSET STKTOP
         SHR     BX,CL
         MOV     AH,4AH
         INT     21H
-        JC      EXECERR
+        JNC     RESIZED
+        JMP     EXECERR
+RESIZED:
         MOV     [TAILSEG],DS
         MOV     [FCB1SEG],DS
         MOV     [FCB2SEG],DS
@@ -91,9 +127,16 @@ SHRINK: MOV     SP,OFFSET STKTOP
         JE      SETSW
         POPF
         MOV     DX,OFFSET MAPMSG
-        JMP     SHORT FAILURE
+        JMP     FAILURE
 
-SETSW:  MOV     AX,0A000H
+SETSW:  CMP     [QC],0
+        JE      DOSW
+        CALL    INSTALL
+        JNC     DOSW
+        POPF
+        MOV     DX,OFFSET BUSYMSG
+        JMP     FAILURE
+DOSW:   MOV     AX,0A000H
         MOV     ES,AX
         MOV     AL,ES:[3FEAH]
         MOV     [OLDSW],AL
@@ -114,13 +157,21 @@ SETSW:  MOV     AX,0A000H
         CLI
         PUSH    CS
         POP     DS
-        MOV     DX,153H
+        CMP     [QC],0
+        JE      RESTMAP
+        MOV     DX,0FFEFH
+        XOR     AL,AL
+        OUT     DX,AL
+        CALL    VECTORS
+RESTMAP:MOV     DX,153H
         MOV     AL,[OLDMAP]
         OUT     DX,AL
         MOV     AX,0A000H
         MOV     ES,AX
         MOV     AL,[OLDSW]
         MOV     ES:[3FEAH],AL
+        PUSH    DS
+        POP     ES
         POPF
         JC      EXECERR
         MOV     AH,4DH
@@ -137,19 +188,223 @@ REPORT: PUSH    AX
         MOV     AH,4CH
         INT     21H
 
+; /QC assumes exclusive use of the write-only VA trap registers,
+; disabled on entry. Both vector exchanges run with interrupts off.
+INSTALL:
+        CLD
+        XOR     AX,AX
+        MOV     ES,AX
+        LES     DI,ES:[7CH*4]
+        MOV     SI,OFFSET MARKER
+        ADD     DI,2
+        MOV     CX,6
+        REPE    CMPSB
+        STC
+        JE      ACTIVE
+        MOV     [SEG18],CS
+        MOV     [SEG7C],CS
+        MOV     [SEG7D],CS
+        CALL    VECTORS
+        MOV     DX,0FFE0H
+        MOV     SI,OFFSET PORTS
+        MOV     CX,8
+SETIO:  LODSB
+        OUT     DX,AL
+        INC     DX
+        LOOP    SETIO
+        MOV     DX,0FFEFH
+        MOV     AL,3
+        OUT     DX,AL
+        CLC
+ACTIVE: RET
+
+VECTORS:
+        CLD
+        XOR     AX,AX
+        MOV     ES,AX
+        MOV     SI,OFFSET VEC18
+        MOV     DI,18H*4
+        MOV     CX,2
+        CALL    EXCHANGE
+        MOV     DI,7CH*4
+        MOV     CX,4
+EXCHANGE:
+        LODSW
+        XCHG    AX,ES:[DI]
+        MOV     [SI-2],AX
+        ADD     DI,2
+        LOOP    EXCHANGE
+        RET
+
+VEC18   DW      OFFSET BIOS18
+SEG18   DW      0
+VEC7C   DW      OFFSET TRAP7C
+SEG7C   DW      0
+VEC7D   DW      OFFSET TRAP7D
+SEG7D   DW      0
+PORTS   DW      60H,60H,62H,62H
+
+; QuickC uses only a subset of PC-98 INT 18h. Unsupported calls
+; return unchanged. DX is a byte offset, GDC returns a word offset.
+BIOS18: CMP     AH,2
+        JBE     KEYBOARD
+        CMP     AH,5
+        JE      KEYBOARD
+        CMP     AH,13H
+        JNE     IGNORE
+        MOV     CS:[CURSOR],DX
+        SHR     CS:[CURSOR],1
+IGNORE: IRET
+
+KEYBOARD:
+        PUSH    BX
+        PUSH    BP
+        MOV     BP,SP
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    DS
+        PUSH    ES
+        STI
+        CLD
+        CMP     AH,2
+        JE      MODS
+        OR      AH,AH
+        JZ      WAITKEY
+        PUSH    AX
+        PUSH    BP
+        MOV     AH,0AH
+        INT     82H
+        POP     BP
+        POP     DX
+        MOV     BYTE PTR [BP+3],0      ;BH reports availability.
+        JC      NOKEY
+        MOV     BYTE PTR [BP+3],1
+        CMP     DH,5                    ;AH=01 peeks, 05 consumes.
+        JNE     KEYDONE
+READKEY:MOV     AH,9
+        INT     82H
+        JMP     SHORT KEYDONE
+WAITKEY:MOV     AH,0AH
+        INT     82H
+        JNC     READKEY
+        STI
+        HLT
+        JMP     SHORT WAITKEY
+NOKEY:  XOR     AX,AX
+        JMP     SHORT KEYDONE
+MODS:   MOV     AH,0BH
+        INT     82H
+        AND     AL,3
+        JZ      NOSHIFT
+        MOV     AL,1
+NOSHIFT:MOV     AH,2
+KEYDONE:CLI
+        POP     ES
+        POP     DS
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BP
+        POP     BX
+        IRET
+
+CURSOR  DW      0
+REPLY   DW      0
+        DB      0,0,0
+NEXTBYTE DB     5
+
+TRAP7C: JMP     SHORT GOT7C
+MARKER  DB      'VA98QC'
+GOT7C:  CALL    DECODE
+        JC      OTHER7C
+        IRET
+OTHER7C:JMP     DWORD PTR CS:[VEC7C]
+TRAP7D: CALL    DECODE
+        JC      OTHER7D
+        IRET
+OTHER7D:JMP     DWORD PTR CS:[VEC7D]
+
+; Saved CS:IP points to the trapped instruction. Only advance IP
+; after recognizing a scalar IN/OUT, including any segment prefixes.
+DECODE: PUSH    BP
+        MOV     BP,SP
+        PUSH    DS
+        PUSH    BX
+        PUSH    DX
+        PUSH    CX
+        LDS     BX,[BP+4]
+PREFIX: MOV     CL,[BX]
+        INC     BX
+        MOV     CH,CL
+        AND     CH,0E7H
+        CMP     CH,26H
+        JE      PREFIX
+        MOV     CH,CL
+        AND     CH,0F4H
+        CMP     CH,0E4H         ;E4-E7 immediate or EC-EF via DX.
+        JE      SCALAR
+        STC
+        JMP     SHORT FINISH
+SCALAR: TEST    CL,8
+        JNZ     VIAREG
+        MOV     DL,[BX]
+        INC     BX
+VIAREG: MOV     [BP+4],BX
+        TEST    CL,2
+        JNZ     OUTPUT
+        TEST    CL,1            ;Zero-extend byte data for word IN.
+        JZ      BYTEIN
+        XOR     AH,AH
+BYTEIN: CMP     DL,60H
+        JNE     DATAIN
+        MOV     AL,4
+        CMP     CS:[NEXTBYTE],5
+        JAE     HANDLED
+        INC     AL
+        JMP     SHORT HANDLED
+DATAIN: XOR     AL,AL
+        XOR     BX,BX
+        MOV     BL,CS:[NEXTBYTE]
+        CMP     BL,5
+        JAE     HANDLED
+        MOV     AL,CS:[REPLY+BX]
+        INC     CS:[NEXTBYTE]
+        JMP     SHORT HANDLED
+OUTPUT: CMP     DL,62H
+        JNE     HANDLED
+        MOV     CS:[NEXTBYTE],5
+        CMP     AL,0E0H
+        JNE     HANDLED
+        MOV     BX,CS:[CURSOR]
+        MOV     CS:[REPLY],BX
+        MOV     CS:[NEXTBYTE],0
+HANDLED:CLC
+FINISH: POP     CX
+        POP     DX
+        POP     BX
+        POP     DS
+        POP     BP
+        RET
+
+QC      DB      0
 CHILD   DW      0
 OLDMAP  DB      0
 OLDSW   DB      0
 PARAMS  DW      0               ;Inherit environment.
-        DW      OFFSET EMPTY
+        DW      OFFSET TAIL
 TAILSEG DW      0
         DW      OFFSET BLANKFCB
 FCB1SEG DW      0
         DW      OFFSET BLANKFCB
 FCB2SEG DW      0
-BLANKFCB DB     0,11 DUP (' ')
-EMPTY   DB      0,13,126 DUP (0)
-HELPMSG DB      'Usage: VA98 program.COM (one filename, no arguments)',13,10,'$'
+BLANKFCB DB     0,11 DUP (' '),25 DUP (0)
+TAIL    DB      0,13,126 DUP (0)
+HELPMSG DB      'Usage: VA98 program.COM (one filename, no arguments)',13,10
+        DB      '       VA98 /QC program.EXE [arguments]',13,10,'$'
+BUSYMSG DB      'VA98 /QC is already active.',13,10,'$'
 MEMMSG  DB      'VA98 requires 640 KB of conventional memory.',13,10,'$'
 MAPMSG  DB      'VA98 requires the normal text memory mapping.',13,10,'$'
 EXECMSG DB      'VA98 could not run the program.',13,10,'$'
