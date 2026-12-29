@@ -598,6 +598,16 @@ on the same VA configuration before and after the change.
   search and replacement. EDIT.EXE and its BSD notice are on the
   boot disk. It adds no resident code.
 
+## PC-98 application compatibility
+
+- [N1 — VA98](N1-va98.md) supplies the 640 KiB memory switch for one
+  program. Gate on VA and VA2 with Japanese and English builds, including
+  refusal at 512 KiB. Use an unmodified local Ichitaro Ver. 3 launcher
+  to check the transition from the memory diagnostic to input detection.
+- Next investigate translating the input calls to JFP and the VA
+  keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
+  behavior separately before claiming editor support.
+
 ## Follow-ups
 - F1 accepted 2026-11-23 (`docs/F1-small-fixes.md`): FORMAT /S (SASI and
   floppy) and SYS keep the source files' date/time; a 40 MB second SASI
