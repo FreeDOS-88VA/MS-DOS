@@ -35,13 +35,18 @@ report:
     mov al,[3feah]
     pop ds
     stosb
+    ; A COM process receives the largest available memory block.
+    mov ax,[2]
+    mov bx,cs
+    sub ax,bx
+    stosw
     mov dx,snapshot
-    mov cx,16
+    mov cx,18
     mov bx,1
     mov ah,40h
     int 21h
     jc fail
-    cmp ax,16
+    cmp ax,18
     jne fail
     mov ax,4c00h
     int 21h
@@ -60,6 +65,27 @@ fail:
     mov ax,4cffh
     int 21h
 child:
+    cmp byte [82h],'H'
+    jne query
+    cmp byte [83h],'A'
+    je handles
+    cmp byte [83h],'O'
+    jne query
+    jmp hook
+    ; The INT 18h vector points into the resident PSP segment.
+handles:
+    mov ax,3518h
+    int 21h
+    cmp word [es:2ch],0
+    jne fail
+    mov di,18h
+    mov cx,20
+    mov al,0ffh
+    repe scasb
+    jne fail
+    mov ax,4c00h
+    int 21h
+query:
     mov si,80h
     mov di,tail
     mov cx,tail_end-tail
@@ -114,4 +140,22 @@ response:
 tail db 10,' HELLO.C X',13
 tail_end:
 ready db 'QC READY',13,10,'$'
-snapshot times 16 db 0
+snapshot times 18 db 0
+
+; End-of-test TSR forwards INT 18h to VA98. Removing VA98 from
+; underneath this handler must fail without disturbing either hook.
+hook:
+    mov ax,3518h
+    int 21h
+    mov [previous],bx
+    mov [previous+2],es
+    mov dx,forward
+    mov ax,2518h
+    int 21h
+    mov dx,(resident_end-$$+100h+15)/16
+    mov ax,3100h
+    int 21h
+forward:
+    jmp far [cs:previous]
+previous dd 0
+resident_end:

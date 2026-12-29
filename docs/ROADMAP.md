@@ -606,6 +606,9 @@ on the same VA configuration before and after the change.
   to check the transition from the memory diagnostic to input detection.
 - [N2 — QuickC](N2-quickc.md) adds an opt-in keyboard and cursor query
   handler using native I/O traps. Test F5 on a 40 MB SASI guest.
+- [N3 — resident VA98](N2-quickc.md#resident-mode) adds /R, /S and /U.
+  Check repeat installation, memory recovery and vector ownership on
+  VA and VA2, plus QuickC F5 on VA2.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.

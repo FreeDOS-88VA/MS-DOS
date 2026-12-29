@@ -8,9 +8,6 @@ from keyboard_test import Keyboard
 
 
 def quickc(sector, files, root, model):
-    probe = root / 'QTEST.COM'
-    subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name('N2PROBE.NAS'),
-                    '-o', probe], check=True)
     commands = [
         'QTEST >BEFORE.BIN',
         'VA98 /QC ABSENT.EXE HELLO.C',
@@ -24,9 +21,9 @@ def quickc(sector, files, root, model):
         'QTEST >AFTER.BIN', 'ECHO QC OK', ':END',
     ]
     out = root / 'qc'
-    keys = Keyboard(2100)
-    keys.keys('A', delay=700)
-    media = disk(sector, files + [(probe.name, probe.read_bytes(), 32)], commands)
+    keys = Keyboard(1650)
+    keys.keys('A', delay=400)
+    media = disk(sector, files, commands)
     _, shots = keys.run(out, model, media, ram=640)
     if ('VA98 /QC is already active.' not in shots['boot'].splitlines()
             or not shots['boot'].endswith('QC READY')
@@ -34,10 +31,64 @@ def quickc(sector, files, root, model):
         raise SystemExit('QuickC probe failed, see ' + str(out / 'screens.txt'))
     contents, _ = inspect_disk(out / 'boot.d88')
     before = contents[path('BEFORE.BIN')]
-    if len(before) != 16 or any(contents[path(name + '.BIN')] != before
+    if len(before) != 18 or any(contents[path(name + '.BIN')] != before
                                 for name in ('MISSING', 'NESTED', 'AFTER')):
         raise SystemExit('VA98 left changed vectors or active I/O traps')
     print(f'PASS {model} /QC arguments, keyboard, GDC, cleanup')
+
+
+def resident(sector, files, root, model):
+    # Every diagnostic is checked via DOS ERRORLEVEL, independently
+    # of screen scrolling and language. End with a deliberate conflict.
+    commands = []
+
+    def check(command, code=0):
+        commands.extend([command, f'IF ERRORLEVEL {code + 1} GOTO END'])
+        if code:
+            commands.append(f'IF NOT ERRORLEVEL {code} GOTO END')
+
+    check('VA98 /S', 1)
+    check('VA98 /U', 1)
+    check('QTEST >PRE.BIN')
+    check('VA98 /r >INSTALL.LOG')
+    check('QTEST HANDLES')
+    check('QTEST >ACTIVE.BIN')
+    check('VA98 /s')
+    check('VA98 /R', 1)
+    check('VA98 /QC ABSENT.COM', 1)
+    check('QTEST HELLO.C X', 42)
+    check('VA98 /u')
+    check('VA98 /S', 1)
+    check('QTEST >POST.BIN')
+    check('VA98 /R')
+    check('VA98 /U')
+    check('QTEST >AGAIN.BIN')
+    check('VA98 /R')
+    check('QTEST HOOK')
+    check('VA98 /U', 1)
+    check('QTEST HELLO.C X', 42)
+    commands.extend(['ECHO RESIDENT OK', ':END'])
+    out = root / 'resident'
+    keys = Keyboard(1800)
+    keys.keys('A', delay=1500)
+    keys.shot('guard')
+    keys.keys('A', delay=400)
+    _, shots = keys.run(out, model, disk(sector, files, commands), ram=640)
+    if (not all(shots[name].endswith('QC READY') for name in ('boot', 'guard'))
+            or shots['boot'].count('VA98 already resident.') != 2
+            or 'VA98 vectors or owner changed.' not in shots['guard'].splitlines()
+            or 'RESIDENT OK' not in shots['end'].splitlines()):
+        raise SystemExit('resident check failed, see ' + str(out / 'screens.txt'))
+    contents, _ = inspect_disk(out / 'boot.d88')
+    before = contents[path('PRE.BIN')]
+    active = contents[path('ACTIVE.BIN')]
+    if (len(active) != 18 or active[:12] == before[:12] or active[14:16] != before[14:16]
+            or int.from_bytes(active[-2:], 'little') >= int.from_bytes(before[-2:], 'little')):
+        raise SystemExit('VA98 /R did not install cleanly')
+    if len(before) != 18 or any(contents[path(n + '.BIN')] != before
+                                for n in ('POST', 'AGAIN')):
+        raise SystemExit('VA98 /U did not restore state or available memory')
+    print(f'PASS {model} install, status, use, remove, repeat and guard')
 
 
 def main():
@@ -48,11 +99,13 @@ def main():
     args = parser.parse_args()
     root = scratch_dir(args.scratch)
     sector, files = system_files(args.image, ['VA98.COM'])
-    probe = root / 'PROBE.COM'
-    subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name('N1PROBE.NAS'),
-                    '-o', probe], check=True)
-    files.append((probe.name, probe.read_bytes(), 32))
+    for name, source in [('PROBE.COM', 'N1PROBE.NAS'), ('QTEST.COM', 'N2PROBE.NAS')]:
+        probe = root / name
+        subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name(source),
+                        '-o', probe], check=True)
+        files.append((name, probe.read_bytes(), 32))
     quickc(sector, files, root, args.model)
+    resident(sector, files, root, args.model)
     for ram in (640, 512):
         commands = ['VA98 /?', 'IF ERRORLEVEL 1 GOTO END',
                     'PROBE S', 'IF ERRORLEVEL 1 GOTO END',

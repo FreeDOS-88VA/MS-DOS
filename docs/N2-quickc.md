@@ -12,10 +12,43 @@ VA98 passes the remaining command line to the application. Use the
 actual executable name including the extension. The two default FCBs
 are blank. Plain [VA98 JXW.COM](N1-va98.md) keeps its original behavior.
 
+## Resident mode
+
+For several QuickC sessions, install once at the DOS prompt and
+start QuickC normally.
+
+```dos
+VA98 /R
+VA98 /S
+QC HELLO.C
+```
+
+After closing QuickC, run `VA98 /U` from the DOS prompt. The resident
+part takes 592 bytes including the PSP. With its DOS allocation header,
+the measured cost on VA and VA2 was 608 bytes.
+It releases its environment and closes inherited handles before staying
+resident. It leaves SW3 and the VA memory bank alone. It does not
+install automatically at boot.
+
+| Command | ERRORLEVEL 0 | ERRORLEVEL 1 |
+| --- | --- | --- |
+| `VA98 /R` | Installed silently | Already installed, conflict or insufficient memory |
+| `VA98 /S` | Resident and all three vectors still owned | Absent, temporarily installed or inconsistent |
+| `VA98 /U` | Hooks removed and memory released | Absent, ownership changed or DOS error |
+
+Use either resident mode or `/QC` for a given session. While resident,
+the handlers apply to **all programs**. Remove VA98 before using
+unrelated applications that need the affected ports or interrupts. Do
+not stack another trap owner. If a later TSR hooks one of the vectors,
+VA98 refuses removal. Unload the later TSR first, then retry. If another
+program hides all three vectors, VA98 cannot detect its previous
+installation. In that case reboot before reinstalling.
+
 ## Scope
 
-The /QC option installs three temporary interrupt handlers for one DOS
-EXEC. INT 18h maps basic keyboard operations to VA INT 82h, reports
+Both modes use the same three interrupt handlers. The /QC option
+installs them for one DOS EXEC. INT 18h maps basic keyboard operations
+to VA INT 82h, reports
 Shift, and records AH=13h cursor positions. Other screen calls are
 incomplete. Expect incorrect Japanese character halves, colors, cursor
 display and some key mappings.
@@ -28,10 +61,11 @@ Without it, the VA2 test read FFFFh and QuickC's screen restoration
 divided by 80 with an 8-bit quotient, causing overflow and R6003.
 
 Use only with the I/O traps disabled and available exclusively to VA98.
-The range and control registers are write-only. When EXEC returns, even
-on load failure, VA98 disables trapping and restores all three vectors,
-the text mapping and SW3. It cannot recover another owner's range
-settings. Do not run TSR installers as children. A hung application or
+The range and control registers are write-only. On removal or return
+from /QC, VA98 disables trapping and
+restores the three vectors. The /QC launcher also restores the text
+mapping and SW3, including on load failure. VA98 cannot recover another
+owner's range settings. Do not run TSR installers as children. A hung application or
 a reset prevents cleanup.
 
 The implementation is independent. It requires no MSE, 98IOE binaries
@@ -44,7 +78,10 @@ Run the synthetic tests in [N1](N1-va98.md#verification) with NASM and
 vaeg. N2PROBE checks the argument tail, immediate and DX-based I/O,
 cursor reply, a physical A key and child status. It compares interrupt
 vectors, port reads, bank and SW3 before launch and after a missing
-executable, nested refusal and successful execution.
+executable, nested refusal and successful execution. The resident test
+also checks the environment and handle table after redirected installation,
+two install/remove cycles, available memory after removal and refusal to
+unload beneath a later INT 18h handler.
 
 For the separate local application test, use a disposable 40 MB SASI
 disk on a VA2 with 640 KiB and zero 2TD drives. The disk was C: with
@@ -65,6 +102,7 @@ VA98 /QC QC.EXE HELLO.C
 
 In vaeg the editor accepted A and Backspace, F5 built and ran HELLO.EXE,
 the program printed VA-QC-OK and exited with status 0, and Return
-brought back the editor. The attempted F10, F, X sequence did not exit
+brought back the editor. The same workflow worked with `VA98 /R`
+followed by `QC HELLO.C`. The attempted F10, F, X sequence did not exit
 the IDE. Full SETUP, source saving, debugging and physical hardware
 remain unverified. No vendor files are included.
