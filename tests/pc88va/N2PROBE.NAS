@@ -94,7 +94,17 @@ query:
     mov ah,13h
     mov dx,2*(12*80+23)
     int 18h
+    ; SETUP needs both edges via DX. Check the immediate read shares phase.
     in al,60h
+    mov bl,al
+    mov dx,60h
+    mov cx,3
+.edge:
+    in al,dx
+    xor bl,20h
+    cmp al,bl
+    jne fail
+    loop .edge
     and al,5
     cmp al,4
     jne fail

@@ -56,7 +56,11 @@ display and some key mappings.
 The native μPD9002 I/O traps deliver IN to INT 7Ch and OUT to INT 7Dh.
 VA98 uses both ranges for ports 0060h and 0062h. It handles the GDC
 E0h cursor query with a five-byte response derived from the last BIOS
-cursor position. This small subset does not emulate a complete GDC.
+cursor position. From N5, each status read at port 0060h also toggles
+bit 5. This lets programs such as Japanese MS-C 5.1A SETUP wait for
+both vertical retrace edges. The transitions follow reads and have
+no timing relationship to the VA display. Bit 0 still indicates
+unread cursor data. This small subset does not emulate a complete GDC.
 Without it, the VA2 test read FFFFh and QuickC's screen restoration
 divided by 80 with an 8-bit quotient, causing overflow and R6003.
 

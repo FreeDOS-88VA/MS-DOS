@@ -138,10 +138,11 @@ VIAREG: MOV     [BP+4],BX
         XOR     AH,AH
 BYTEIN: CMP     DL,60H
         JNE     DATAIN
-        MOV     AL,4
+        ; SETUP polls for both retrace edges. Toggle per read, untimed.
+        XOR     CS:[GDCSTAT],20H
+        MOV     AL,CS:[GDCSTAT]
         CMP     CS:[NEXTBYTE],5
-        JAE     HANDLED
-        INC     AL
+        ADC     AL,0            ;Bit 0 while cursor reply bytes remain.
         JMP     SHORT HANDLED
 DATAIN: XOR     AL,AL
         XOR     BX,BX
@@ -167,6 +168,7 @@ FINISH: POP     CX
         POP     BP
         RET
 
+GDCSTAT DB      4               ;Keep the N3 resident vector offsets.
 KEEP    EQU     ($-START+100H+15)/16
 
 MAIN:   CLD
