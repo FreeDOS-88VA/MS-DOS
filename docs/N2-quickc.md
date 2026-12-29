@@ -104,5 +104,64 @@ In vaeg the editor accepted A and Backspace, F5 built and ran HELLO.EXE,
 the program printed VA-QC-OK and exited with status 0, and Return
 brought back the editor. The same workflow worked with `VA98 /R`
 followed by `QC HELLO.C`. The attempted F10, F, X sequence did not exit
-the IDE. Full SETUP, source saving, debugging and physical hardware
-remain unverified. No vendor files are included.
+the IDE. Source saving, debugging and physical hardware remain
+unverified. No vendor files are included.
+
+## Installing from floppy disks
+
+N4 was tested with Japanese QuickC 2.0 on vaeg VA2, 640 KiB, zero
+2TD drives and a bootable 40 MB SASI disk at C:. Use a writable
+working copy of each floppy. SETUP writes SETUP.INI to the Setup
+disk. The test began with VA DOS, VA98.COM and a small HELLO.C on
+the hard disk, with no preinstalled QuickC files. MSE and patches
+to the applications were unnecessary.
+
+1. Boot the updated VA DOS from C:, run `VA98 /R`, insert the Setup
+   disk in A:, switch to `A:` and run `SETUP`.
+2. Choose menu 1, source A: and destination C:. Accept the default
+   directories under `C:\QC` and `C:\TMP`. Supply Setup, Utility and
+   Advisor in that order when prompted.
+3. Choose menu 2 with the same drives. Select the small model and
+   EM.LIB. Accept the defaults to include and merge Graphics, PGCHART
+   and KKIF. Supply Advisor and Library. SETUP runs LIB.EXE and
+   builds `C:\QC\LIB\SLIBCE.LIB` (379,749 bytes in this test).
+4. Finish setup, reinserting Setup when prompted. After the README
+   notice, press Return to get back to DOS. Review NEW-VARS.BAT and
+   NEW-CONF.SYS under `C:\QC\BIN`. The test kept the existing VA boot
+   configuration and skipped the MOUSE command in NEW-VARS.BAT.
+
+The following commands set the paths for the current session and
+exercise the command line and the IDE. HELLO.C uses stdio.h and prints VA-QC-OK.
+
+```dos
+C:
+CD \
+PATH C:\QC\BIN
+SET LIB=C:\QC\LIB
+SET INCLUDE=C:\QC\INCLUDE
+SET TMP=C:\TMP
+QCL HELLO.C
+HELLO
+COPY HELLO.C TEST.C
+QC TEST.C
+```
+
+HELLO printed VA-QC-OK. In the IDE, F5 built a fresh TEST.EXE,
+printed VA-QC-OK and returned status 0. Return restored the editor.
+Other memory models, the mouse driver and graphics output are untested.
+
+### Fixed disk regression test
+
+DOS INT 21h AX=4408h uses the busy bit of block driver command 15
+to identify fixed media. Previously C: returned AX=0 with carry clear
+and SETUP asked for a user floppy in C:. The SASI driver now returns
+status 0300h, so DOS returns AX=1 with carry clear. This change is in
+IO.SYS. Updating VA98.COM alone leaves the old behavior in place.
+
+With NASM and the [vaeg test environment](N1-va98.md#verification),
+run this from the repository root. It uses a synthetic 40 MB image
+on VA2 and VA and requires no application disks.
+
+```sh
+python3 -B tests/pc88va/sasi_fixed.py out/msdos4-pc88va-2hd.d88
+```
