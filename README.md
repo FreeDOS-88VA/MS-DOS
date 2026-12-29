@@ -44,6 +44,11 @@ single launch, or `VA98 /R` to install, `VA98 /S` to check and
 `VA98 /U` to remove the resident handlers. Both modes need exclusive
 use of the VA I/O traps.
 
+For [Japanese MS-C 5.1A](docs/N5-msc.md#large-model-library-with-setup-l),
+use `VA98 /MSC SETUP.EXE /L` from the Setup disk to build the
+large-model library. This mode delivers the timer callback immediately.
+Unload resident VA98 first.
+
 At an empty COMMAND prompt, press **Up** to [recall the previous
 nonblank command](docs/X4/history.md). On a nonempty line, **Ctrl+B**
 moves back one character and **Ctrl+A** moves to the beginning.

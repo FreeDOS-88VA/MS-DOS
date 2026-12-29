@@ -615,6 +615,10 @@ on the same VA configuration before and after the change.
 - [N5 — MS-C 5.1A](N5-msc.md) supplies retrace transitions for status
   polling. Test DOS small-model library creation, CL and program
   execution on VA2. Full SETUP requires the missing Tools disk.
+- [N6 — MS-C large model](N5-msc.md#large-model-library-with-setup-l)
+  adds a one-launch /MSC mode for SETUP /L. Check the timer callback,
+  chaining and restoration on VA and VA2. On VA2 build LLIBCE.LIB
+  with SETUP, compile with CL /AL and run the resulting program.
 - Next investigate translating the input calls to JFP and the VA
   keyboard BIOS. Exclude both ATOK6 drivers. Check screen and keyboard
   behavior separately before claiming editor support.

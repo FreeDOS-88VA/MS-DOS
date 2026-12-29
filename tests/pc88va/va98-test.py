@@ -37,6 +37,33 @@ def quickc(sector, files, root, model):
     print(f'PASS {model} /QC arguments, keyboard, GDC, cleanup')
 
 
+def msc(sector, files, root, model):
+    commands = []
+    for command, code in [
+            ('MTEST INSTALL', 0),
+            ('VA98 /MSC', 1),
+            ('VA98 /MSCX MTEST.COM /L', 1),
+            ('VA98 /MSC ABSENT.EXE /L', 1),
+            ('MTEST CHECK', 0),
+            ('VA98 /MSC VA98.COM /MSC MTEST.COM /L', 1),
+            ('MTEST CHECK', 0),
+            ('VA98 /mSc MTEST.COM /L', 42),
+            ('MTEST CHECK', 0),
+            ('VA98 /QC MTEST.COM CHECK', 0),
+            ('VA98 /R', 0),
+            ('MTEST CHECK', 0),
+            ('VA98 /MSC MTEST.COM /L', 1),
+            ('MTEST CHECK', 0),
+            ('VA98 /U', 0),
+            ('MTEST CHECK', 0)]:
+        commands.extend([command, f'IF ERRORLEVEL {code + 1} GOTO END'])
+        if code:
+            commands.append(f'IF NOT ERRORLEVEL {code} GOTO END')
+    commands.extend(['ECHO MSC OK', ':END'])
+    run(root / 'msc', model, disk(sector, files, commands), 3000, 'MSC OK', ram=640)
+    print(f'PASS {model} /MSC callback, chaining, exclusion and cleanup')
+
+
 def resident(sector, files, root, model):
     # Every diagnostic is checked via DOS ERRORLEVEL, independently
     # of screen scrolling and language. End with a deliberate conflict.
@@ -99,11 +126,13 @@ def main():
     args = parser.parse_args()
     root = scratch_dir(args.scratch)
     sector, files = system_files(args.image, ['VA98.COM'])
-    for name, source in [('PROBE.COM', 'N1PROBE.NAS'), ('QTEST.COM', 'N2PROBE.NAS')]:
+    for name, source in [('PROBE.COM', 'N1PROBE.NAS'), ('QTEST.COM', 'N2PROBE.NAS'),
+                         ('MTEST.COM', 'N6PROBE.NAS')]:
         probe = root / name
         subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name(source),
                         '-o', probe], check=True)
         files.append((name, probe.read_bytes(), 32))
+    msc(sector, files, root, args.model)
     quickc(sector, files, root, args.model)
     resident(sector, files, root, args.model)
     for ram in (640, 512):

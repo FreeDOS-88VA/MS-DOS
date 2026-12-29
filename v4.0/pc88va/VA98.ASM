@@ -1,6 +1,6 @@
         TITLE   VA98 for the NEC PC-88VA
 ; SPDX-License-Identifier: MIT
-; PC-98 memory switch for one DOS EXEC and optional QuickC hooks.
+; PC-98 memory switch for one DOS EXEC and optional QuickC/MSC hooks.
 
 CODE    SEGMENT BYTE PUBLIC 'CODE'
         ASSUME  CS:CODE,DS:CODE
@@ -186,10 +186,18 @@ MAIN:   CLD
         MOV     AX,[BX+1]
         OR      AX,2020H
         CMP     AX,'cq'         ;AL='q', AH='c'.
-        JNE     OPTION
+        JNE     TRYMSC
         CMP     BYTE PTR [BX+3],0
         JNE     USAGE
-        MOV     [QC],1
+        JMP     SHORT WRAP
+TRYMSC: CMP     AX,'sm'
+        JNE     OPTION
+        MOV     AX,[BX+3]
+        OR      AL,20H
+        CMP     AX,'c'
+        JNE     USAGE
+        MOV     [MSC],1
+WRAP:   MOV     [QC],1
         CALL    TOKEN
         JC      USAGE
         CMP     BYTE PTR [BX],'/'
@@ -297,6 +305,12 @@ LAUNCH: MOV     SP,OFFSET STKTOP
         JNC     RESIZED
         JMP     EXECERR
 RESIZED:
+        ; Protect the EXEC entry while the temporary vectors are live.
+        ; SETUP inherits this handler. Use its exit prompt to cancel.
+        CMP     [MSC],0
+        JE      SETPARAM
+        CALL    GUARDBREAK
+SETPARAM:
         MOV     [TAILSEG],DS
         MOV     [FCB1SEG],DS
         MOV     [FCB2SEG],DS
@@ -315,9 +329,13 @@ RESIZED:
 SETSW:  CMP     [QC],0
         JE      DOSW
         CALL    INSTALL
-        JNC     DOSW
+        JNC     HOOKED
         POPF
         JMP     FAILURE
+HOOKED: CMP     [MSC],0
+        JE      DOSW
+        MOV     [SEG1C],CS
+        CALL    TIMER
 DOSW:   MOV     AX,0A000H
         MOV     ES,AX
         MOV     AL,ES:[3FEAH]
@@ -342,6 +360,9 @@ DOSW:   MOV     AX,0A000H
         CMP     [QC],0
         JE      RESTMAP
         CALL    REMOVE
+        CMP     [MSC],0
+        JE      RESTMAP
+        CALL    TIMER
 RESTMAP:MOV     DX,153H
         MOV     AL,[OLDMAP]
         OUT     DX,AL
@@ -397,7 +418,7 @@ STAY:   POPF
         MOV     AX,3100H
         INT     21H
 
-; BREAK ON can invoke INT 23h on entry to 31h or 49h. Let those
+; BREAK ON can invoke INT 23h on entry to 31h, 49h or 4Bh. Let those
 ; calls continue. DOS restores the PSP's saved INT 23h on exit.
 GUARDBREAK:
         MOV     DX,OFFSET IGNORE
@@ -504,6 +525,9 @@ MCBOK:  CMP     ES:[1],BP
         MOV     DX,OFFSET DUPMSG
         JMP     SHORT PRESENT
 WRAPPED:MOV     DX,OFFSET BUSYMSG
+        CMP     [MSC],0
+        JE      PRESENT
+        MOV     DX,OFFSET MSCBUSY
 PRESENT:STC
 ABSENT: RET
 
@@ -577,6 +601,27 @@ EXCHANGE:
         LOOP    EXCHANGE
         RET
 
+; INSTALL and REMOVE leave ES=0 and DF clear. Only /MSC swaps INT 1Ch.
+TIMER:  MOV     SI,OFFSET VEC1C
+        MOV     DI,1CH*4
+        MOV     CX,2
+        JMP     EXCHANGE
+
+; MSC SETUP expects one event at ES:BX. Deliver it synchronously,
+; leaving the original INT frame for the callback's IRET.
+BIOS1C: PUSHF
+        CMP     AH,2
+        JNE     CHAIN1C
+        POPF
+        PUSH    ES
+        PUSH    BX
+        RETF
+CHAIN1C:POPF
+        JMP     DWORD PTR CS:[VEC1C]
+
+VEC1C   DW      OFFSET BIOS1C
+SEG1C   DW      0
+MSC     DB      0
 PORTS   DW      60H,60H,62H,62H
 QC      DB      0
 CHILD   DW      0
@@ -593,6 +638,7 @@ BLANKFCB DB     0,11 DUP (' '),25 DUP (0)
 TAIL    DB      0,13,126 DUP (0)
 HELPMSG DB      'Usage: VA98 program.COM (one filename, no arguments)',13,10
         DB      '       VA98 /QC program.EXE [arguments]',13,10
+        DB      '       VA98 /MSC SETUP.EXE /L (immediate timer callback)',13,10
         DB      '       VA98 /R (install), /S (status), /U (remove)',13,10,'$'
 ONMSG   DB      'VA98 resident active.',13,10,'$'
 OFFMSG  DB      'VA98 inactive.',13,10,'$'
@@ -600,6 +646,7 @@ GONEMSG DB      'VA98 removed.',13,10,'$'
 DUPMSG  DB      'VA98 already resident.',13,10,'$'
 BADMSG  DB      'VA98 vectors or owner changed.',13,10,'$'
 FREEMSG DB      'VA98 could not free memory.',13,10,'$'
+MSCBUSY DB      'VA98 wrapper already active.',13,10,'$'
 BUSYMSG DB      'VA98 /QC is already active.',13,10,'$'
 MEMMSG  DB      'VA98 requires 640 KB of conventional memory.',13,10,'$'
 MAPMSG  DB      'VA98 requires the normal text memory mapping.',13,10,'$'
