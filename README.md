@@ -30,6 +30,10 @@ tarball bundles it and builds offline. See [BUILD.txt](BUILD.txt) for
 build and checksum check. [Dated release tags](docs/R3-release.md)
 prepare a draft for manual publication.
 
+Run `make -j2 all check dev hdd` to also build the separate MSC/MASM
+floppy set and a 40 MB SASI HDD with DOS and the development tools.
+See [BUILD.txt](BUILD.txt) for boot and sample program instructions.
+
 The VA port includes [selected fixes and MORE](docs/B2-dos40-bugs.md),
 [DELTREE](docs/X3/deltree.md), [MOVE](docs/X3/move.md),
 [MEM /C](docs/X3/mem.md), [EDIT](docs/X5/edit.md) and fixes to [LABEL](docs/X3/label.md)
@@ -39,14 +43,13 @@ which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
 The 2HD disk includes [Ng](vendor/ng/README.md), [JSTEVIE](vendor/jstevie/README.md), [less](vendor/less/README.md) and VA98.COM.
-Use `NG NOTE.TXT` to edit a Shift-JIS file. For Japanese input, run
-`JFP FEP` first. Save with Ctrl-X Ctrl-S and quit with Ctrl-X Ctrl-C.
+Use `NG NOTE.TXT` to edit a Shift-JIS file. AUTOEXEC.BAT starts `JFP FEP` at boot. Save with Ctrl-X Ctrl-S and quit with Ctrl-X Ctrl-C.
 For vi, run `VI NOTE.TXT`, press i to insert, then Esc and ZZ to save and quit.
 View a Shift-JIS file with `LESS NOTE.TXT`. Space pages forward, b pages
 back, / searches for text and q exits.
 
 For [Ichitaro Ver. 3](docs/N1-va98.md#japanese-input), use 640 KiB
-and unload resident VA98. Run `JFP FEP` and then `VA98 JXW.COM`.
+and unload resident VA98. Run `VA98 JXW.COM`.
 Press ZENKAKU, type `nihongo`, press Space and confirm with Return
 to insert 日本語. The project front end uses the VA dictionary.
 

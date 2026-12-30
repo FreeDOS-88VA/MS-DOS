@@ -5,7 +5,7 @@ A plain clone selects `main` for PC-88VA development and releases.
 `2d04cacc5322951f187bb17e017c12920ac8ebe2`.
 
 The [workflow](../.github/workflows/va.yml) runs a clean Japanese build
-with `make -j2 all check` when a pull request opens, reopens or receives
+with `make -j2 all check dev hdd` when a pull request opens, reopens or receives
 new commits. Ordinary branch pushes do not start a separate build.
 PR jobs have read-only repository access. These checks verify the DOS
 tools and disk hashes. They do not require ROMs or boot an emulator.
@@ -32,8 +32,8 @@ Use a clean checkout of the intended release commit. See
 [BUILD.txt](../BUILD.txt) for dependencies.
 
 ```sh
-make -j2 all check
-bash pc88va/build/release.sh 4.0.1-20261227
+make -j2 all check dev hdd
+bash pc88va/build/release.sh 4.0.1-20261230
 (cd build/release && sha256sum -c SHA256SUMS)
 ```
 
@@ -56,20 +56,22 @@ only the corresponding tag from that commit. On the
 verified release branch, use an unused version as shown below.
 
 ```sh
-git tag -a 4.0.1-20261227 -m 'PC-88VA 4.0.1-20261227'
-git push origin refs/tags/4.0.1-20261227
+git tag -a 4.0.1-20261230 -m 'PC-88VA 4.0.1-20261230'
+git push origin refs/tags/4.0.1-20261230
 ```
 
-The tag runs the clean build and stages the same four files as the
+The tag runs the clean build and stages the same six files as the
 local script. The build checks the XZ against the D88, extracts the
 source archive, rebuilds using bundled emu2 with Git transports disabled,
-and compares the resulting D88 byte for byte. The draft job downloads
+and compares the resulting D88, development ZIP and compressed HDI byte for byte. The draft job downloads
 the verified artifact, rechecks the manifest and attaches these files:
 
-- `msdos4-pc88va-2hd-4.0.1-20261227.d88`
-- `msdos4-pc88va-2hd-4.0.1-20261227.d88.xz`
-- `msdos4-va-4.0.1-20261227-src.tar.xz`
-- `SHA256SUMS` covering the three files above
+- `msdos4-pc88va-2hd-4.0.1-20261230.d88`
+- `msdos4-pc88va-2hd-4.0.1-20261230.d88.xz`
+- `msdos4-va-4.0.1-20261230-src.tar.xz`
+- `msdos4-va-4.0.1-20261230-dev.zip`
+- `msdos4-va-4.0.1-20261230-dev-40m.hdi.xz`
+- `SHA256SUMS` covering the five files above
 
 Use the attached source tarball for offline builds. GitHub's automatic
 source snapshots omit the bundled emu2 checkout. The maintainer reviews
