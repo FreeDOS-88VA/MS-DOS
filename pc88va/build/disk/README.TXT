@@ -13,6 +13,8 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
   Ctrl-X Ctrl-S で保存、Ctrl-X Ctrl-C で終了。日本語入力は先に JFP FEP を実行。
   VI ファイル名  Shift-JIS 対応 JSTEVIE 1.3 (VILIC.TXT 参照)
   i で挿入、Esc の後に ZZ で保存終了。日本語入力は先に JFP FEP を実行。
+  LESS ファイル名  Shift-JIS 対応ページャー (LESSLIC.TXT 参照)
+  Space で次ページ、b で前ページ、/ で検索、q で終了。
   VA98 /?  PC-98 用アプリケーションの一部を実行する互換ツール
   MOVE でファイルの移動とディレクトリの改名 (使い方は MOVE /?)
   MEM /C でモジュール別の通常メモリ使用量を表示 (使い方は MEM /?)
