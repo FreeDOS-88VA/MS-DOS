@@ -9,6 +9,8 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
   2TD からの起動 (2TD があると SASI のドライブ名は 2TD の後になります)
   FORMAT / SYS、PC-Engine にも対応した HDD 起動メニュー
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
+  EDIT ファイル名  PC-Engine の ROM エディタ (F10 で保存終了)
+  KEDIT ファイル名  従来の EDIT (Ctrl-S で保存、Ctrl-Q で終了、F1 でヘルプ)
   NG ファイル名  Shift-JIS 対応エディタ Ng (ライセンスは NGLIC.TXT)
   Ctrl-X Ctrl-S で保存、Ctrl-X Ctrl-C で終了。JFP FEP は起動時に実行済み。
   VI ファイル名  Shift-JIS 対応 JSTEVIE 1.3 (VILIC.TXT 参照)

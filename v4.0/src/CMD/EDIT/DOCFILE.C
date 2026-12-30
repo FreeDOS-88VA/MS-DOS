@@ -1,4 +1,4 @@
-/* Document loading and transactional saving for EDIT. */
+/* Document loading and transactional saving for KEDIT. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,54 +8,6 @@
 #include "screen.h"
 
 #include "editor.h"
-
-/* DOS would silently shorten overlong components. Count 8.3 bytes,
- * allowing a whole CP932 pair even when its trail resembles punctuation. */
-int validName(const char *name)
-{
-    int used = 0, width = 8;
-    unsigned char c;
-    if (!*name || strlen(name) >= FS_NAME)
-        return 0;
-    if (name[1] == ':') {
-        if (!((*name >= 'A' && *name <= 'Z') || (*name >= 'a' && *name <= 'z')))
-            return 0;
-        name += 2;
-    }
-    if (*name == '\\')
-        ++name;
-    while ((c = *name) != 0) {
-        if (!used && width == 8 && c == '.') {
-            ++name;
-            if (*name == '.')
-                ++name;
-            if (*name != '\\')
-                return 0;
-            ++name;
-            continue;
-        }
-        if (SJIS_PAIR(name)) {
-            used += 2;
-            name += 2;
-        } else {
-            ++name;
-            if (c == '\\' || c == '.') {
-                if (!used || (c == '.' && width == 3))
-                    return 0;
-                width = c == '.' ? 3 : 8;
-                used = 0;
-            } else {
-                if (c <= ' ' || (c >= 0x7f && (c < 0xa1 || c > 0xdf)) ||
-                    strchr("\"/:<>|+,;=[]*?", c))
-                    return 0;
-                ++used;
-            }
-        }
-        if (used > width)
-            return 0;
-    }
-    return used != 0;
-}
 
 /* Check complete lines before editing. Orphan leads would change the
  * boundaries of neighbouring characters when rows are joined. */

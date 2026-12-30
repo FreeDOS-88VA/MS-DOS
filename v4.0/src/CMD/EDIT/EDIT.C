@@ -13,8 +13,8 @@
 #include "editor.h"
 
 static const char *lines[] = {
-    "EDIT Help  -  NEC PC-88VA",
-    "EDIT [file]     Open or create a Shift-JIS text file",
+    "KEDIT Help  -  NEC PC-88VA",
+    "KEDIT [file]     Open or create a Shift-JIS text file",
     "Ctrl-B / Right  Move left / right one character",
     "Up / Down       Move one display row",
     "Ctrl-A / E      Line start / end",
@@ -61,15 +61,15 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc > 2 || (argc == 2 && !validName(argv[1]))) {
-        fputs("EDIT: Invalid parameter.\n", stderr);
+        fputs("KEDIT: Invalid parameter.\n", stderr);
         return 1;
     }
     if (!editorOpen(argc == 2 ? argv[1] : "", 1)) {
-        fputs("EDIT: Cannot load complete text file.\n", stderr);
+        fputs("KEDIT: Cannot load complete text file.\n", stderr);
         return 1;
     }
     if (!isatty(0) || !isatty(1) || !screenOpen(&E.height, &E.width)) {
-        fputs("EDIT: PC-88VA text console required.\n", stderr);
+        fputs("KEDIT: PC-88VA text console required.\n", stderr);
         return 1;
     }
     editorLoop();

@@ -595,8 +595,10 @@ on the same VA configuration before and after the change.
   nonempty command line. The cursor moves over whole Shift-JIS
   characters. Editing runs in the transient part of COMMAND.
 - [X5](X5/edit.md) ports EDIT to the VA console with Shift-JIS editing,
-  search and replacement. EDIT.EXE and its BSD notice are on the
+  search and replacement. KEDIT.EXE and its BSD notice are on the
   boot disk. It adds no resident code.
+- [M11](M11-edit.md) gives EDIT to the PC-Engine ROM editor. The X5
+  editor remains available as KEDIT.
 
 ## PC-98 application compatibility
 

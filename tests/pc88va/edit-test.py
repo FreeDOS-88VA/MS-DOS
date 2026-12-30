@@ -8,7 +8,7 @@ from keyboard_test import Keyboard
 
 
 def run(image, out, model, keys, text, expected, full=False):
-    sector, files = system_files(image, ['JFP.COM', 'EDIT.EXE'])
+    sector, files = system_files(image, ['JFP.COM', 'KEDIT.EXE'])
     files.append(('TEST.TXT', text, 32))
     if full:
         clusters = TOTAL - FIRST_DATA - 1 - sum((len(b) + SECTOR - 1) // SECTOR
@@ -28,7 +28,7 @@ def run(image, out, model, keys, text, expected, full=False):
 
 def basic(image, out, model):
     p = Keyboard()
-    p.line('EDIT TEST.TXT', 950)
+    p.line('KEDIT TEST.TXT', 950)
     p.keys('F1', delay=440)
     p.shot('help')
     p.keys('CTRL+G', delay=440)
@@ -39,11 +39,12 @@ def basic(image, out, model):
     p.keys('CTRL+U', 'RETURN', 'Z', delay=140)
     p.shot('edit')
     p.keys('CTRL+S', 'CTRL+Q', delay=550)
-    p.line('EDIT TEST.TXT', 950)
+    p.line('KEDIT TEST.TXT', 950)
     p.shot('reopen')
     p.keys('CTRL+Q', delay=480)
     shots = run(image, out, model, p, b'a1a\n', b'b1b\r\nz\r\n')
-    if ('EDIT Help' not in shots['help'] or '2 replacements.' not in shots['replace']
+    if ('KEDIT Help' not in shots['help'] or 'KEDIT TEST.TXT' not in shots['reopen']
+            or '2 replacements.' not in shots['replace']
             or not shots['pasted'].startswith('b1bb\n')
             or not shots['reopen'].startswith('b1b\nz\n')):
         raise SystemExit(f'{out}: help, replacement or reload failed')
@@ -57,7 +58,7 @@ def japanese(image, out, model, mode):
 
     p = Keyboard()
     p.line('JFP ' + mode, 800)
-    p.line('EDIT TEST.TXT', 950)
+    p.line('KEDIT TEST.TXT', 950)
     p.keys('CTRL+E', delay=180)
     convert()
     p.shot('wrapped')
@@ -71,7 +72,7 @@ def japanese(image, out, model, mode):
     p.keys('CTRL+B', 'X', delay=155)
     p.shot('edited')
     p.keys('CTRL+S', 'CTRL+Q', delay=550)
-    p.line('EDIT TEST.TXT', 950)
+    p.line('KEDIT TEST.TXT', 950)
     p.shot('reload')
     p.keys('CTRL+R', delay=160)
     convert()
@@ -93,7 +94,7 @@ def japanese(image, out, model, mode):
 
 def full_disk(image, out, model):
     p = Keyboard()
-    p.line('EDIT TEST.TXT', 950)
+    p.line('KEDIT TEST.TXT', 950)
     p.keys('X', 'CTRL+S', delay=480)
     p.shot('failed')
     p.keys('CTRL+Q', delay=180)
@@ -107,22 +108,22 @@ def full_disk(image, out, model):
 
 
 def safety(image, out, model):
-    sector, files = system_files(image, ['EDIT.EXE'])
+    sector, files = system_files(image, ['KEDIT.EXE'])
     files += [('BAD.TXT', b'x\x95', 32), ('RO.TXT', b'file\r\n', 33),
               ('A.TXT', b'original', 32)]
     commands = []
-    for cmd in ('EDIT BAD.TXT', 'EDIT CON', 'EDIT A.TXT <NUL', 'EDIT A.TXT >NUL'):
+    for cmd in ('KEDIT BAD.TXT', 'KEDIT CON', 'KEDIT A.TXT <NUL', 'KEDIT A.TXT >NUL'):
         commands.extend([cmd, 'IF NOT ERRORLEVEL 1 GOTO END'])
-    commands.extend(['ECHO hi >表.TXT', 'EDIT 表.TXT', ':END'])
+    commands.extend(['ECHO hi >表.TXT', 'KEDIT 表.TXT', ':END'])
     p = Keyboard(3400)
     p.keys('CTRL+E', 'B', 'CTRL+S', delay=360)
     p.shot('sjis')
     p.keys('CTRL+Q', delay=480)
-    p.line('EDIT RO.TXT', 850)
+    p.line('KEDIT RO.TXT', 850)
     p.keys('X', 'CTRL+S', delay=280)
     p.shot('readonly')
     p.keys('CTRL+Q', 'CTRL+Q', delay=370)
-    p.line('EDIT NEW.TXT', 850)
+    p.line('KEDIT NEW.TXT', 850)
     p.keys('Z', 'F2', delay=200)
     p.line('A.TXT', 700)
     p.shot('conflict')

@@ -173,6 +173,10 @@
       "CMD/EDIT",
       "edit.exe"
     ],
+    "KEDIT.EXE": [
+      "CMD/EDIT",
+      "kedit.exe"
+    ],
     "EDLIN.COM": [
       "CMD/EDLIN",
       "edlin.com"
