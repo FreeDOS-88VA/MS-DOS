@@ -135,6 +135,9 @@ MULTRK_OFF2	EQU	00000001B	;User specified Multitrack=off.
 
 CODE segment public 'code'
 	EXTRN	MulTrk_flag:word	;AN002;
+	IFDEF	PC88VA
+	EXTRN	VA_ROM_LIMIT:word
+	ENDIF
 CODE ends
 ;J.K. 6/29/87 End of Multi-track definition.
 
@@ -989,6 +992,10 @@ ENDFILE:
 	jne	MulTrk_Flag_Done	    ;AN002;
 	or	MulTrk_flag, MULTRK_ON	    ;AN002; Default will be ON.
 MulTrk_Flag_Done:			    ;AN002;
+	IFDEF	PC88VA
+	mov	ax,cs:[VA_AREA_NEXT]	; Before the first low allocation.
+	mov	VA_ROM_LIMIT,ax
+	ENDIF
 	pop	ds			    ;AN002;
 	assume	ds:nothing
 

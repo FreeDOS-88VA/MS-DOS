@@ -48,6 +48,11 @@ For vi, run `VI NOTE.TXT`, press i to insert, then Esc and ZZ to save and quit.
 View a Shift-JIS file with `LESS NOTE.TXT`. Space pages forward, b pages
 back, / searches for text and q exits.
 
+Run `BASIC` for the machine's N88 Japanese BASIC V3, or `BASIC /87`
+on a VA2 with an 8087. Keep the default `BIOSAREA=1340`. After `SYSTEM`
+returns to DOS, `CLS 3` clears both text and graphics. Plain `CLS` clears
+only text. See [ROM BASIC and CLS](docs/M10-basic.md) for limitations.
+
 For [Ichitaro Ver. 3](docs/N1-va98.md#japanese-input), use 640 KiB
 and unload resident VA98. Run `VA98 JXW.COM`.
 Press ZENKAKU, type `nihongo`, press Space and confirm with Return

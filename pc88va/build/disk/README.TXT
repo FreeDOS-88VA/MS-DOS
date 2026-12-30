@@ -15,6 +15,9 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
   i で挿入、Esc の後に ZZ で保存終了。JFP FEP は起動時に実行済み。
   LESS ファイル名  Shift-JIS 対応ページャー (LESSLIC.TXT 参照)
   Space で次ページ、b で前ページ、/ で検索、q で終了。
+  BASIC     本体の N88-日本語 BASIC V3 を起動 (試験版、BIOSAREA=1340)
+  VA2 の 8087 使用時は BASIC /87。SYSTEM で DOS に戻ります。
+  グラフィックは 640x400 16 色の PSET のみ対応。CLS 3 で文字と画像を消去。
   VA98 /?  PC-98 用アプリケーションの一部を実行する互換ツール
   MOVE でファイルの移動とディレクトリの改名 (使い方は MOVE /?)
   MEM /C でモジュール別の通常メモリ使用量を表示 (使い方は MEM /?)

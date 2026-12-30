@@ -315,6 +315,7 @@ def main():
     va.mkdir()
     for path in sorted((tree / 'pc88va').iterdir()) + sorted((root / 'pc88va').iterdir()):
         shutil.copy(path, va / path.name.upper())
+    shutil.copy(src / 'CMD/COMMAND/VACLEAR.INC', va)
     for module in SYSINIT_OBJECTS:
         shutil.copy(src / 'BIOS' / (module.lower() + '.obj'), va / (module + '.OBJ'))
     for tool in ('MASM.EXE', 'LINK.EXE'):
@@ -348,7 +349,8 @@ def main():
     if len(tdboot) != 512:
         raise SystemExit('VATDBOOT must occupy one native 2TD sector')
     (va / 'VATDBOOT.INC').write_bytes(boot_include(tdboot, 'TDBOOTCODE'))
-    for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY', 'VASPEED', 'VA98'):
+    for module in ('VAIO', 'VAFORMAT', 'VASYS', 'VAKEY', 'VAJFP', 'VADCOPY', 'VASPEED', 'VA98',
+                   'VABASIC', 'VACLS'):
         dos.run(va, va / 'MASM.EXE', module + ';')
     (va / 'IO.LNK').write_bytes(('VAIO+' + '+'.join(SYSINIT_OBJECTS) + ',IO.EXE,IO.MAP;\r\n')
                                 .encode('ascii'))
@@ -359,7 +361,8 @@ def main():
     dos.run(va, va / 'LINK.EXE', 'VAJFP,VAJFP.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VADCOPY,VADCOPY.EXE;')
     dos.run(va, va / 'LINK.EXE', 'VASPEED,VASPEED.EXE;')
-    dos.run(va, va / 'LINK.EXE', 'VA98,VA98.EXE;')
+    for module in ('VA98', 'VABASIC', 'VACLS'):
+        dos.run(va, va / 'LINK.EXE', f'{module},{module}.EXE;')
     iosys = mz_image(expect(va / 'IO.EXE'), base=BIOSSEG)
     # Floppy and SASI round both files to 1 KiB; native 2TD uses 512 B.
     # Keep even the larger extent below the IPL and its stack/buffers.
@@ -372,7 +375,9 @@ def main():
     built['JFP.COM'] = mz_image(expect(va / 'VAJFP.EXE'), origin=0x100)
     built['DISKCOPY.COM'] = mz_image(expect(va / 'VADCOPY.EXE'), origin=0x100)
     built['SPEED.COM'] = mz_image(expect(va / 'VASPEED.EXE'), origin=0x100)
-    built['VA98.COM'] = mz_image(expect(va / 'VA98.EXE'), origin=0x100)
+    for module in ('VA98', 'VABASIC', 'VACLS'):
+        name = module if module == 'VA98' else module[2:]
+        built[name + '.COM'] = mz_image(expect(va / (module + '.EXE')), origin=0x100)
     built['KEY.COM'] = mz_image(expect(va / 'VAKEY.EXE'), origin=0x100)
 
     disk = lock['disk']
