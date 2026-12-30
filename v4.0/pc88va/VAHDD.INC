@@ -216,6 +216,8 @@ HDSTART:                        ;AX:DX = sector, CX = count.
         CMP     BX,[SI+HDTOT16]
         JA      HDBOUNDS
         JMP     SHORT HDSCALEIT
+HDBOUNDS:MOV    AL,8            ;Sector not found / invalid transfer range.
+        JMP     HDERROR
 HDLARGE:CMP     BP,[SI+HDTOT32+2]
         JA      HDBOUNDS
         JB      HDSCALEIT
@@ -265,11 +267,17 @@ HDADD:  ADD     AL,[SI+HDPREFIX]
 HDENDMEM:
         CMP     BX,[HDMEM]
         JBE     HDLOOP
-HDBOUNDS:MOV    AL,8            ;Sector not found / invalid transfer range.
-        JMP     HDERROR
-HDZERO: JMP     HDOK
+        CMP     [VRAMON],0
+        JE      HDBOUNDS
+        CMP     BX,0E000H       ; Exclusive end of the DOS graphics window.
+        JA      HDBOUNDS
 
+; HDMEM remains the physical DMA limit. The page calculation below
+; already stops a direct request at A0000h. A block straddling that
+; boundary or lying entirely above it goes through main RAM.
 HDLOOP: MOV     AX,ES
+        CMP     AX,[HDMEM]
+        JAE     HDBOUNCE
         MOV     CL,4
         SHL     AX,CL
         ADD     AX,DI
@@ -333,8 +341,9 @@ HDADVANCE:
         ADD     [HDBLOCK],AX
         ADC     [HDBLOCK+2],0
         SUB     [HDLEFT],AX
-        JZ      HDZERO
-        MOV     CL,4
+        JNZ     HDMORE
+        JMP     HDOK
+HDMORE: MOV     CL,4
         SHL     AX,CL
         MOV     BX,ES
         ADD     BX,AX

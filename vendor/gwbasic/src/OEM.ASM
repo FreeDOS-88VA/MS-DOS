@@ -51,6 +51,27 @@ Written by:     Stjepan Gros <stjepan.gros@gmail.com>
         public GWINI,SEGINI,GWTERM,TermDevices
 GWINI:
         push ax
+        ; MapText temporarily hides A0000h-DFFFFh, including any
+        ; code, data or stack there. Check before the first bank switch.
+        mov ax,ss
+        cmp ax,9000h
+        jae HighWindow
+        mov ax,ds
+        cmp ax,9000h
+        jae HighWindow
+        mov ax,cs
+        cmp ax,9000h
+        jb WindowOK
+HighWindow:
+        push cs
+        pop ds
+        mov dx,offset CSEG:WindowMsg
+        mov ah,9
+        int 21h
+        mov ax,4c01h
+        int 21h
+WindowMsg db 'GW-BASIC needs a low memory allocation.',13,10,'$'
+WindowOK:
         push bx
         push cx
         push dx

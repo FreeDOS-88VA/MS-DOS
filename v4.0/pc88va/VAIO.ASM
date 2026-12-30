@@ -460,7 +460,20 @@ CONEDIT LABEL   BYTE
 ; NEC INT DCh programmable keys, DS:DX = buffer. AX and flags unchanged.
 ; AX=0 is the compact table; FFh uses PC-98 ordering, including slots
 ; for keys not wired up on VA (zero on read, ignored on write).
+; VRAM.COM checks this ABI before extending DOS. DL is not a drive:
+; DX:BX points at the resident flag. AX=5642h idle, 5643h active.
+VRAMON  DB      0
 KEYINT  PROC    FAR
+        CMP     CL,0F2H
+        JNE     KINORMAL
+        CMP     AX,5641H
+        JNE     KINOP
+        MOV     AX,5642H
+        OR      AL,CS:[VRAMON]
+        MOV     DX,CS
+        MOV     BX,OFFSET VRAMON
+        IRET
+KINORMAL:
         CMP     CL,0CH
         JE      KIENTER
         CMP     CL,0DH
@@ -823,14 +836,15 @@ JFPRSAME:CMP    CS:[JFPDIRTY],0
         OR      AL,AL
         JZ      JFPRMAP
         ADD     SI,10*16
-JFPRMAP:MOV     AX,0A000H
+JFPRMAP:PUSH    BP
+        MOV     AX,0A000H
         MOV     ES,AX
         PUSHF
         CLI
         CLD
         MOV     DX,0152H
         IN      AX,DX
-        PUSH    AX
+        MOV     BP,AX           ; SS may disappear while TVRAM is mapped.
         AND     AH,0F0H
         OR      AH,1            ;SMBC=1 maps TVRAM.
         OUT     DX,AX
@@ -863,9 +877,10 @@ JFPBOXB:MOV     AL,CS:[SI]
         ADD     DI,6            ;Three more spaces between the two groups.
 JFPBOXN:OR      BX,BX
         JNZ     JFPBOX
-        POP     AX
+        MOV     AX,BP
         OUT     DX,AX
         POPF
+        POP     BP
 JFPRRET:RET
 
 ; Inspect the documented JFP work area (618JFP §6.18.6).
@@ -1380,6 +1395,21 @@ OUTGLINE:
         JMP     SHORT OUTGEND
 OUTSPACE:
         MOV     [OUTWRAP],0
+        CMP     [VRAMON],0
+        JE      OUTEDGECHK
+        ; DX is the current position. Keep ROM wrap, Shift-JIS and
+        ; control processing for the edge and non-printable cases.
+        POP     BX
+        PUSH    BX
+        CMP     BX,0220H
+        JB      OUTEDGECHK
+        CMP     BX,027EH
+        JA      OUTEDGECHK
+        CALL    VAPUTC
+        JC      OUTEDGECHK
+        POP     AX
+        JMP     OUTOK
+OUTEDGECHK:
         CMP     DH,78
         JNE     OUTGEND
         OR      AH,AH
@@ -1409,6 +1439,54 @@ OUTREGS:POP     ES
         POP     BX
         POP     AX
 OUTCH9: RET
+
+; INT 21h CON output with GVRAM allocated to DOS. The caller has
+; already fetched the byte, possibly from the bank about to disappear.
+; Getadr follows hardware scrolling. Never touch the stack under bank 1.
+VAPUTC: PUSH    AX
+        PUSH    DX
+        MOV     SI,BX
+        MOV     AX,1A01H
+        INT     83H
+        JC      VAPFAIL
+        MOV     DI,CX
+        MOV     AX,2700H
+        XOR     DX,DX
+        INT     83H
+        MOV     CX,DX
+        MOV     BX,SI
+        XOR     BH,BH
+        MOV     AX,0A000H
+        MOV     ES,AX
+        MOV     DX,153H
+        PUSHF
+        CLI
+        IN      AL,DX
+        MOV     AH,AL
+        AND     AL,0F0H
+        OR      AL,1
+        OUT     DX,AL
+        CMP     BYTE PTR ES:[DI+1],0
+        JNE     VAPPAIR         ; ROM cleans up an existing kanji pair.
+        MOV     ES:[DI],BX
+        MOV     ES:[DI+8000H],CX
+        MOV     AL,AH
+        OUT     DX,AL
+        POPF
+        POP     DX
+        INC     DH
+        MOV     AH,08H
+        INT     83H
+        POP     AX
+        CLC
+        RET
+VAPPAIR:MOV     AL,AH
+        OUT     DX,AL
+        POPF
+VAPFAIL:POP     DX
+        POP     AX
+        STC
+        RET
 
 ; Write at BX (row in BL), then return there. Only bottom-row edge
 ; writes need VSCL suppressed. Spltscn resets cursor and current attr;
