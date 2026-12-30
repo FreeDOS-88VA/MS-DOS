@@ -1,0 +1,4 @@
+# Keep the DOS source and definition files byte-for-byte in CP932.
+src/* -text whitespace=cr-at-eol,-blank-at-eol,-space-before-tab,-blank-at-eof
+def/* -text whitespace=cr-at-eol,-blank-at-eol,-space-before-tab,-blank-at-eof
+VZVA4.DOC -text whitespace=cr-at-eol

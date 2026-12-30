@@ -215,6 +215,19 @@ def build_program(dos, root, tools, env, source_dir, target, flags=(), asm=(), s
     return expect(work / target)
 
 
+def build_vz(dos, root, tools):
+    """Assemble the VA4 target with MASM 5.10, preserving VZ.LNK order."""
+    work = root / 'VZ'
+    shutil.copytree(root.parent / 'vendor/vz/src', work)
+    modules = (work / 'VZ.LNK').read_text(encoding='ascii').split(chr(26))[0].replace('+', ' ').split()
+    for module in modules:
+        dos.run(work, tools / 'MASM.EXE', '-Ml', '-DVADOS4', module + ';')
+    response = '+\n'.join(modules) + '\nvz.exe\nNUL;\n'
+    (work / 'VZ.RSP').write_bytes(dos_text(response.encode('ascii')))
+    dos.run(work, tools / 'LINK.EXE', '/NOI', '@VZ.RSP')
+    return mz_image(expect(work / 'VZ.EXE'), origin=0x100)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--output', type=Path, required=True)
@@ -295,6 +308,7 @@ def main():
     nmake('DOS')
     nmake('BIOS', 'msbio.cl1', *(m.lower() + '.obj' for m in SYSINIT_OBJECTS))
     built = {
+        'VZ.COM': build_vz(dos, root, tools),
         'NG.COM': build_program(dos, root, tools, env, 'ng', 'NG.COM', asm=('RAWGETC',)),
         'VI.EXE': build_program(dos, root, tools, env, 'jstevie', 'VI.EXE',
                                 flags=('-Gs', '-DDOS', '-DSJIS')),
@@ -387,6 +401,11 @@ def main():
     text['DOS4LIC.TXT'] = dos_text((tree / 'v4.0/LICENSE').read_bytes())
     text['NGLIC.TXT'] = dos_text((tree / 'vendor/ng/LICENSE').read_bytes())
     text['LESSLIC.TXT'] = dos_text((tree / 'vendor/less/LICENSE').read_bytes())
+    vz = tree / 'vendor/vz'
+    text['VZLIC.TXT'] = dos_text((vz / 'LICENSE').read_bytes())
+    text['VZVA4.DOC'] = dos_text((vz / 'VZVA4.DOC').read_bytes())
+    for definition in (vz / 'def').glob('*.DEF'):
+        text[definition.name] = definition.read_bytes()
     text['VILIC.TXT'] = dos_text((tree / 'vendor/jstevie/LICENSE').read_bytes())
     text['EDITLIC.TXT'] = dos_text((tree / 'v4.0/src/CMD/EDIT/EDITLIC.TXT').read_bytes())
     files = [('IO.SYS', iosys, 0x07), ('MSDOS.SYS', msdos_sys, 0x07),

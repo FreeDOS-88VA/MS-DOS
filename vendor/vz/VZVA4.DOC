@@ -1,0 +1,18 @@
+# VZ Editor 1.60 for PC-88VA MS-DOS 4.00
+
+PC-88VA / VA2 用 MS-DOS 4.00 (FreeDOS-88VA/MS-DOS) 向けの VA4 版です。
+PC-Engine には VA 版の VZVA.COM を使ってください。
+
+## 起動と操作
+
+VZ.COM、VZ.DEF、VZFL.DEF を同じディレクトリに置きます。
+日本語入力は DOS 起動時の JFP FEP を使います。
+
+    VZ NOTE.TXT
+
+- F1 でファイルメニューが開きます。Esc で編集に戻ります。
+- 全角でかな入力に切り替え、nihon、変換、決定で「日本」を入力します。
+  全角でもう一度英数入力に戻ります。
+- Esc S で保存します。出力ファイル名を確認して Return を押します。
+- Esc E で DOS コマンドを入力します。Esc で編集に戻ります。
+- Esc Q の後に Y で終了します。変更したファイルには保存の確認が出ます。
