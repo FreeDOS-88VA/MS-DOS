@@ -208,6 +208,19 @@ bank:
     ret
 
 graphics:
+    ; Fetch the VA reference for the page label before switching banks.
+    push cs
+    pop es
+    mov bp,glyph
+    mov dx,95c5h               ;JIS 4A47h, PC-98 CG row 2Ah.
+    mov ah,23h
+    int 83h
+    jc .bad
+    mov di,glyph
+    mov cx,32
+    xor al,al
+    repe scasb
+    je .bad
     mov ax,40a5h
     mov dx,5678h
     std
@@ -219,6 +232,10 @@ graphics:
     jne .bad
     cmp dx,5678h
     jne .bad
+    call bank
+    cmp al,4
+    jne .bad
+    call read_cg
     call bank
     cmp al,4
     jne .bad
@@ -235,6 +252,21 @@ graphics:
     call bank
     cmp al,1
     jne .bad
+    ; Confirm both GDC ports are trapped again.
+    mov ah,13h
+    mov dx,246h
+    int 18h
+    mov al,0e0h
+    out 62h,al
+    in al,60h
+    test al,1
+    jz .bad
+    in al,62h
+    cmp al,23h
+    jne .bad
+    in al,62h
+    cmp al,1
+    jne .bad
     ; Leave graphics active at exit to exercise EXEC cleanup.
     mov ah,40h
     int 18h
@@ -244,6 +276,55 @@ graphics:
     ret
 .bad:
     jmp fail
+
+read_cg:
+    mov al,47h
+    out 0a1h,al
+    mov al,2ah
+    out 0a3h,al
+    mov si,glyph
+    xor bx,bx
+    mov ah,5ah
+.row:
+    mov al,bl
+    or al,20h
+    out 0a5h,al
+    in al,0a9h
+    cmp al,[si]
+    jne .bad
+    mov al,bl
+    out 0a5h,al
+    in al,0a9h
+    cmp al,[si+1]
+    jne .bad
+    cmp ah,5ah
+    jne .bad
+    add si,2
+    inc bl
+    cmp bl,16
+    jb .row
+    ; An invalid row must not return the last cached character.
+    xor al,al
+    out 0a3h,al
+    mov bl,32
+.blank:
+    dec bl
+    mov al,bl
+    test al,10h
+    jz .select
+    add al,10h
+.select:
+    out 0a5h,al
+    in al,0a9h
+    or al,al
+    jnz .bad
+    or bl,bl
+    jnz .blank
+    ret
+.bad:
+    jmp fail
+
+glyph times 32 db 0
 
 align 16
 keydata:

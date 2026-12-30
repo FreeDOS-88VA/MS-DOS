@@ -39,8 +39,8 @@ QC HELLO.C
 ```
 
 After closing QuickC, run `VA98 /U` from the DOS prompt. The resident
-part takes 992 bytes including the PSP. With its DOS allocation header,
-the measured cost on both VA and VA2 is 1,008 bytes.
+part takes 1,008 bytes including the PSP. With its DOS allocation header,
+the measured cost on both VA and VA2 is 1,024 bytes.
 Before upgrading, unload the old copy with its matching VA98.COM or reboot.
 It releases its environment and closes inherited handles before staying
 resident. It leaves SW3 and the VA memory bank alone. Use a temporary
@@ -89,7 +89,9 @@ and restoration of custom console colors are unsupported. Applications
 that never poll the keyboard may leave the display out of date.
 
 The native μPD9002 I/O traps deliver IN to INT 7Ch and OUT to INT 7Dh.
-VA98 uses both ranges for ports 0060h and 0062h. It handles the GDC
+In text mode VA98 uses both ranges for ports 0060h and 0062h.
+[Temporary editor graphics](N1-va98.md#character-generator) reassigns
+both ranges until graphics stop. It handles the GDC
 E0h cursor query with a five-byte response derived from the last BIOS
 cursor position. From N5, each status read at port 0060h also toggles
 bit 5. This lets programs such as Japanese MS-C 5.1A SETUP wait for
