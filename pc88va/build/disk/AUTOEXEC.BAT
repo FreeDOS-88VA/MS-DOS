@@ -2,3 +2,4 @@
 PATH C:\;C:\DOS
 PROMPT $P$G
 JFP FEP
+VA98 /R

@@ -449,6 +449,14 @@ NONELEFT:
 ; VAIO probes installed conventional RAM at boot. Follow the DOS MCB
 ; chain to its end, since free space alone cannot tell us that size.
 CHECKMEM:
+        MOV     AX,5641H
+        MOV     CL,0F2H
+        INT     0DCH
+        CMP     AX,5643H
+        JNE     CHECKMCB
+        MOV     DX,OFFSET VRAMMSG
+        JMP     FAILURE
+CHECKMCB:
         MOV     AH,52H
         INT     21H
         MOV     AX,ES:[BX-2]
@@ -1284,6 +1292,7 @@ DUPMSG  DB      'VA98 already resident.',13,10,'$'
 BADMSG  DB      'VA98 vectors or owner changed.',13,10,'$'
 FREEMSG DB      'VA98 could not free memory.',13,10,'$'
 BUSYMSG DB      'VA98 wrapper already active.',13,10,'$'
+VRAMMSG DB      'VA98 is unavailable while VRAM.COM is active.',13,10,'$'
 MEMMSG  DB      'VA98 requires 640 KB of conventional memory.',13,10,'$'
 MAPMSG  DB      'VA98 requires the normal text memory mapping.',13,10,'$'
 EXECMSG DB      'VA98 could not run the program.',13,10,'$'

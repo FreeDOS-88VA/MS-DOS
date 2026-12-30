@@ -67,9 +67,10 @@ Press ZENKAKU, type `nihongo`, press Space and confirm with Return
 to insert 日本語. The project front end uses the VA dictionary.
 
 For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
-keyboard, cursor and direct text display support. Use `VA98 QC.EXE HELLO.C` for a
-single launch, or `VA98 /R` to install, `VA98 /S` to check and
-`VA98 /U` to remove the resident handlers. Both modes need exclusive
+keyboard, cursor and direct text display support. Boot media run
+`VA98 /R` from `AUTOEXEC.BAT`, so use `QC HELLO.C` directly.
+`VA98 /S` checks residency and `VA98 /U` removes the resident
+handlers before a single launch with `VA98 QC.EXE HELLO.C`. Both modes need exclusive
 use of the VA I/O traps.
 
 For [Japanese MS-C 5.1A](docs/N5-msc.md#large-model-library-with-setup-l),
@@ -91,10 +92,12 @@ see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
 ### Experimental 896 KiB text mode
 
-With 640 KiB of main RAM, run `VRAM` at the DOS prompt or add one
-line to `CONFIG.SYS` and reboot. Use `INSTALL=VRAM.COM` on the system
-floppy or `INSTALL=C:\DOS\VRAM.COM` on the SASI disk. The default
-configuration leaves graphics memory alone. Use a disposable disk in
+With 640 KiB of main RAM, remove `REM` from the `INSTALL` line in
+`CONFIG.SYS` and reboot. It points to `VRAM.COM` on the floppy and
+`C:\DOS\VRAM.COM` on the SASI disk. The default leaves graphics
+memory available and loads `VA98 /R` from `AUTOEXEC.BAT`. To activate
+the memory extension from the command line, first run `VA98 /U`,
+then run `VRAM`. Use a disposable disk in
 vaeg for testing. Physical machines have not been verified.
 
 The memory test erases all graphics planes. DOS then owns A0000h

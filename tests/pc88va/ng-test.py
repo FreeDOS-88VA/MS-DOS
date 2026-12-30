@@ -16,19 +16,41 @@ def run(image, out, model):
         raise SystemExit('NGLIC.TXT differs from the Ng license')
 
     files.append(('TEST.TXT', '本文\r\n'.encode('cp932'), 32))
-    commands = ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END', 'NG TEST.TXT',
+    commands = ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END', 'VA98 /R',
+                'IF ERRORLEVEL 1 GOTO END', 'NG TEST.TXT',
                 'IF ERRORLEVEL 1 GOTO END', 'ECHO NG-END', ':END']
     keys = Keyboard(1350)
-    keys.keys('A', 'B', 'ZENKAKU', *'NIHONGO', 'SPACE', 'RETURN', 'ZENKAKU', delay=30)
+    keys.keys('A', 'B', 'ZENKAKU', *'NIHONGO', 'SPACE', delay=30)
+    keys.shot('candidate')
+    keys.keys('RETURN', 'ZENKAKU', delay=30)
     keys.shot('edit')
     keys.keys('CTRL+X', 'CTRL+S', delay=70)
     keys.frame += 180
     keys.shot('saved')
+    keys.keys('CTRL+Z', delay=450)
+    keys.shot('shell')
+    keys.line('EXIT', delay=450)
+    keys.shot('resumed')
     keys.keys('CTRL+X', 'CTRL+C', delay=65)
     keys.frame += 220
     _, shots = keys.run(out, model, disk(sector, files, commands), ram=640)
     if not shots['boot'].startswith('本文\n') or 'Ng: test.txt' not in shots['boot']:
         raise SystemExit(f'{out}: failed to open TEST.TXT')
+    from m75_scsi_harness import decode_screen
+    candidate = (out / 's1.tvram.bin').read_bytes()
+    system_row = 44 + int.from_bytes(candidate[12:16], 'little') + 25 * 160
+    if not candidate[system_row:system_row + 8:2].startswith(b'[C]'):
+        raise SystemExit(f'{out}: conversion candidate was not displayed')
+    saved = decode_screen(out / 's3.tvram.bin')['lines']
+    if len(saved) != 25 or 'Ng: test.txt' not in saved[23] or 'Wrote ' not in saved[24]:
+        raise SystemExit(f'{out}: Ng did not use the 25th row')
+    for index in (4, 6):
+        if len(decode_screen(out / f's{index}.tvram.bin')['lines']) != 24:
+            raise SystemExit(f'{out}: DOS key row was not restored')
+    if not shots['shell'].endswith('A:\\>') or 'Ng: test.txt' not in shots['resumed']:
+        raise SystemExit(f'{out}: shell suspension or return failed')
+    if len(decode_screen(out / 's5.tvram.bin')['lines']) != 25:
+        raise SystemExit(f'{out}: Ng did not restore all 25 rows')
     expected = 'ab日本語本文'
     if not shots['edit'].startswith(expected + '\n') or 'Wrote a:\\test.txt' not in shots['saved']:
         raise SystemExit(f'{out}: conversion or save failed')
