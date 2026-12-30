@@ -135,6 +135,13 @@ SCALAR: TEST    CL,8
         MOV     DL,[BX]
         INC     BX
 VIAREG: MOV     [BP+4],BX
+        CMP     DL,0A1H
+        JB      GDCPORT
+        ; Only the temporary launcher can enable these ports.
+        CMP     CS:[MODE],'r'
+        JE      GDCPORT
+        JMP     CGIO
+GDCPORT:
         TEST    CL,2
         JNZ     OUTPUT
         TEST    CL,1            ;Zero-extend byte data for word IN.
@@ -879,6 +886,95 @@ BADKEY: POP     CX
         IRET
 
 ; Only a temporary FEP session can request the VA planar display.
+; In temporary graphics mode use both trap ranges for PC-98 CG.
+; Keep A6h outside the ranges. Text mode uses the GDC ports again.
+CGPORTS DW      0A1H,0A5H,0A9H,0A9H
+CGCODE  DW      0
+CGROW   DB      0
+CGDIRTY DB      1
+CGBITS  DB      32 DUP (0)
+CGSET:  MOV     DX,0FFE0H
+        MOV     CX,8
+CGREG:  MOV     AL,CS:[SI]
+        OUT     DX,AL
+        INC     SI
+        INC     DX
+        LOOP    CGREG
+        RET
+
+CGIO:   TEST    CL,2
+        JZ      CGREAD
+        CMP     DL,0A5H
+        JNE     CGCHAR
+        MOV     CS:[CGROW],AL
+        JMP     SHORT CGRET
+CGCHAR: CMP     DL,0A1H
+        JNE     CGKU
+        MOV     BYTE PTR CS:[CGCODE],AL
+        JMP     SHORT CGNEW
+CGKU:   CMP     DL,0A3H
+        JNE     CGRET
+        MOV     BYTE PTR CS:[CGCODE+1],AL
+CGNEW:  MOV     CS:[CGDIRTY],1
+CGRET:  JMP     HANDLED
+CGREAD: XOR     AL,AL
+        TEST    CL,1
+        JZ      CGIN
+        XOR     AH,AH
+CGIN:   CMP     DL,0A9H
+        JNE     CGRET
+        CMP     CS:[CGDIRTY],0
+        JE      CGHIT
+        MOV     DX,CS:[CGCODE]
+        CMP     DL,21H
+        JB      CGRET
+        CMP     DL,7EH
+        JA      CGRET
+        DEC     DH
+        CMP     DH,5DH
+        JA      CGRET
+        ; Zero-based ku and JIS cell to Shift-JIS.
+        SHR     DH,1
+        JC      CGEVEN
+        ADD     DL,1FH
+        CMP     DL,7FH
+        JB      CGLEAD
+        INC     DL
+        JMP     SHORT CGLEAD
+CGEVEN: ADD     DL,7EH
+CGLEAD: ADD     DH,81H
+        CMP     DH,0A0H
+        JB      CGFONT
+        ADD     DH,40H
+CGFONT: PUSH    AX
+        PUSH    BP
+        PUSH    ES
+        PUSH    CS
+        POP     ES
+        MOV     BP,OFFSET CGBITS
+        PUSH    DI
+        MOV     DI,BP
+        MOV     CX,16
+        XOR     AX,AX
+        CLD
+        REP     STOSW
+        POP     DI
+        MOV     AH,23H
+        INT     83H
+        POP     ES
+        POP     BP
+        POP     AX
+        MOV     CS:[CGDIRTY],0
+CGHIT:  XOR     BX,BX
+        MOV     BL,CS:[CGROW]
+        AND     BL,0FH
+        SHL     BL,1
+        TEST    CS:[CGROW],20H
+        JNZ     CGLEFT
+        INC     BX
+CGLEFT: MOV     AL,CS:[CGBITS+BX]
+        JMP     HANDLED
+
 DISPLAY18:
         CMP     CS:[SESSION],0
         JE      RET18
@@ -957,9 +1053,16 @@ PLANAR:
         XOR     DI,DI
         MOV     CX,4000H
         REP     STOSW
+        MOV     CS:[CGCODE],0
+        MOV     CS:[CGROW],0
+        MOV     CS:[CGDIRTY],1
+        MOV     SI,OFFSET CGPORTS
+        CALL    CGSET
         JMP     SHORT DISPLAYDONE
 RESTORETEXT:
         CLD
+        MOV     SI,OFFSET PORTS
+        CALL    CGSET
         MOV     DX,153H
         MOV     AL,CS:[OLDMAP]
         OUT     DX,AL
