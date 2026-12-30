@@ -19,9 +19,10 @@ The existing `BASIC` command launches N88 Japanese BASIC V3 in ROM.
 
 ## PC-88VA target
 
-This is an 8086 text build. It uses 80 columns and 24 rows in the
-default DOS display mode, leaving the system row to DOS. The last
-BASIC row holds function-key labels. OEM.ASM maps the VA text and
+This is an 8086 text build. The default 80×25 display has 24 text
+rows and one function-key row. GW-BASIC replaces the DOS labels on
+that row until `SYSTEM` returns to DOS. Use `KEY OFF` to hide the
+BASIC labels and `KEY ON` to show them again. OEM.ASM maps the VA text and
 attribute planes via port 0152h, restores the mapping after each
 operation and uses INT 83h for the cursor. INT 82h reads primitive
 keys before DOS expands them to command strings. Use alphanumeric
