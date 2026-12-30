@@ -416,14 +416,24 @@ IFDEF PC88VA
 	mov	bx,stdout
 	int	int_command
 	jc	va_cls_done
-	and	dx,009fh
-	cmp	dx,0093h
+	and	dx,008fh		; CON reports C3h or D3h (ignore bit 4).
+	cmp	dx,0083h
 	jne	va_cls_redirect
 	xor	ax,ax
 	mov	es,ax
 	mov	ax,es:[083h*4]
 	or	ax,es:[083h*4+2]
 	jz	va_cls_done
+	cld
+	mov	si,81h		; cmd_copy supplies a CR-terminated tail.
+	call	VA_CLS_TOKEN
+	cmp	al,'3'
+	jne	va_cls_text
+	call	VA_CLS_TOKEN
+	cmp	al,13
+	jne	va_cls_text
+	call	VA_CLEAR_GRAPH
+va_cls_text:
 	mov	si,offset trangroup:va_cls_sequence
 	mov	dx,8000h
 	mov	ah,02h
@@ -450,6 +460,7 @@ va_cls_done:
 va_cls_sequence db 27,'[2J',27,'[H'
 va_cls_end label byte
 	db	0
+	include VACLEAR.INC
 ELSE
 	mov	ah,Mult_ANSI			;AN000; see if ANSI.SYS installed
 	mov	al,0				;AN000;

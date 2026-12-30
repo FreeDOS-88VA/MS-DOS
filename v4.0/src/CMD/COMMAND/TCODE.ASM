@@ -518,6 +518,21 @@ DoParse2:
 	MOV	DL,[SPECDRV]
 	or	DL, DL				; if a drive was specified...
 	jnz	externalj1			; it MUST be external, by this time
+IFDEF PC88VA
+; The internal lookup ignores the FCB extension. Honor an explicit
+; CLS.COM just as we do a drive-qualified external command.
+	cmp	al,3
+	jne	va_internal
+	cmp	word ptr [IDLEN+1],'LC'	; CL
+	jne	va_internal
+	cmp	byte ptr [IDLEN+3],'S'
+	jne	va_internal
+	cmp	word ptr [IDLEN+9],'OC'	; CO
+	jne	va_internal
+	cmp	byte ptr [IDLEN+11],'M'
+	je	externalj1
+va_internal:
+ENDIF
 	dec	al				; (I don't know why -- old code did it)
 	jmp	fndcom				; otherwise, check internal com table
 

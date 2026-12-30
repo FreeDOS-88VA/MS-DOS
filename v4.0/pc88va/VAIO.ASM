@@ -380,6 +380,8 @@ Int19sem DB     0
 Int19OLD&AA DD  -1
         ENDM
 MulTrk_flag DW  0
+        PUBLIC  VA_ROM_LIMIT
+VA_ROM_LIMIT DW 0
 EC35_Flag DB    0
 KEYRD_Func DB   0
 KEYSTS_Func DB  1
@@ -463,7 +465,14 @@ KEYINT  PROC    FAR
         JE      KIENTER
         CMP     CL,0DH
         JE      KIENTER
-        CMP     CL,0F0H         ;Private VA JFP mode handshake, not NEC KEY.
+        CMP     CL,0F1H         ;BASIC checks BIOSAREA before using ROM hooks.
+        JNE     KIJFP
+        CMP     AX,5641H
+        JNE     KINOP
+        MOV     BX,CS:[VA_ROM_LIMIT]
+        MOV     AX,4156H
+        IRET
+KIJFP:  CMP     CL,0F0H         ;Private VA JFP mode handshake, not NEC KEY.
         JNE     KINOP
         CMP     AX,4A47H
         JNE     KINOP
