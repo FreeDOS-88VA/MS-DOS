@@ -43,6 +43,20 @@ def fep(sector, files, root, model):
     print(f'PASS {model} FEP modes, raw input, graphics, cleanup and existing driver')
 
 
+def kana(sector, files, root, model):
+    commands = ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END', 'VA98 KTEST.COM',
+                'IF ERRORLEVEL 43 GOTO END', 'IF NOT ERRORLEVEL 42 GOTO END',
+                'ECHO KANA OK', ':END']
+    keys = Keyboard(1400)
+    keys.keys('ZENKAKU', *'NIHONGO', 'SPACE', 'RETURN', 'ZENKAKU', delay=48)
+    keys.keys('B', delay=450)
+    out = root / 'kana'
+    _, shots = keys.run(out, model, disk(sector, files, commands), ram=640)
+    if 'KANA OK' not in shots['end'].splitlines():
+        raise SystemExit('VA98 kana probe failed, see ' + str(out / 'screens.txt'))
+    print(f'PASS {model} kana conversion, commit and return to ASCII')
+
+
 def quickc(sector, files, root, model):
     commands = [
         'QTEST >BEFORE.BIN',
@@ -168,13 +182,15 @@ def main():
     parser.add_argument('model', choices=('va', 'va2'))
     args = parser.parse_args()
     root = scratch_dir(args.scratch)
-    sector, files = system_files(args.image, ['VA98.COM'])
+    sector, files = system_files(args.image, ['VA98.COM', 'JFP.COM'])
     for name, source in [('PROBE.COM', 'N1PROBE.NAS'), ('QTEST.COM', 'N2PROBE.NAS'),
-                         ('MTEST.COM', 'N6PROBE.NAS'), ('FTEST.COM', 'N11PROBE.NAS')]:
+                         ('MTEST.COM', 'N6PROBE.NAS'), ('FTEST.COM', 'N11PROBE.NAS'),
+                         ('KTEST.COM', 'N15PROBE.NAS')]:
         probe = root / name
         subprocess.run(['nasm', '-f', 'bin', Path(__file__).with_name(source),
                         '-o', probe], check=True)
         files.append((name, probe.read_bytes(), 32))
+    kana(sector, files, root, args.model)
     fep(sector, files, root, args.model)
     msc(sector, files, root, args.model)
     quickc(sector, files, root, args.model)

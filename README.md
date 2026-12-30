@@ -38,10 +38,10 @@ from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
-For [Ichitaro Ver. 3](docs/N1-va98.md), use `VA98 JXW.COM` with
-640 KiB and resident VA98 unloaded. The editor displays typed letters
-and digits on vaeg VA and VA2. The Japanese status labels are readable.
-Japanese conversion, saving and normal exit remain unverified.
+For [Ichitaro Ver. 3](docs/N1-va98.md#japanese-input), use 640 KiB
+and unload resident VA98. Run `JFP FEP` and then `VA98 JXW.COM`.
+Press ZENKAKU, type `nihongo`, press Space and confirm with Return
+to insert 日本語. The project front end uses the VA dictionary.
 
 For Japanese QuickC 2.0, [VA98](docs/N2-quickc.md) provides basic
 keyboard, cursor and direct text display support. Use `VA98 QC.EXE HELLO.C` for a
