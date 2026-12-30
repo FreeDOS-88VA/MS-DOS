@@ -2,7 +2,7 @@
  * ROW_TABLE_LIMIT bounds one contiguous row-table allocation in bytes. */
 #ifndef PROFILE_H
 #define PROFILE_H
-#define EDITOR_NAME "EDIT"
+#define EDITOR_NAME "KEDIT"
 #define HELP_HINT "F1 Help  Ctrl-S Save  Ctrl-F Find  Ctrl-Q Quit"
 #define SELECT_HINT "Ctrl-N marks text. Move to extend selection."
 #define LATCH_SELECTION 1

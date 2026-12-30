@@ -36,7 +36,7 @@ See [BUILD.txt](BUILD.txt) for boot and sample program instructions.
 
 The VA port includes [selected fixes and MORE](docs/B2-dos40-bugs.md),
 [DELTREE](docs/X3/deltree.md), [MOVE](docs/X3/move.md),
-[MEM /C](docs/X3/mem.md), [EDIT](docs/X5/edit.md) and fixes to [LABEL](docs/X3/label.md)
+[MEM /C](docs/X3/mem.md), [KEDIT](docs/X5/edit.md) and fixes to [LABEL](docs/X3/label.md)
 and [ASSIGN](docs/X3/assign.md)
 from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
@@ -47,6 +47,10 @@ Use `NG NOTE.TXT` to edit a Shift-JIS file. AUTOEXEC.BAT starts `JFP FEP` at boo
 For vi, run `VI NOTE.TXT`, press i to insert, then Esc and ZZ to save and quit.
 View a Shift-JIS file with `LESS NOTE.TXT`. Space pages forward, b pages
 back, / searches for text and q exits.
+
+Run [`EDIT NOTE.TXT`](docs/M11-edit.md) for the PC-Engine ROM editor.
+F10 saves and returns to DOS. The previous EDIT is now
+[`KEDIT NOTE.TXT`](docs/X5/edit.md), with Ctrl-S to save and Ctrl-Q to quit.
 
 Run `BASIC` for the machine's N88 Japanese BASIC V3, or `BASIC /87`
 on a VA2 with an 8087. Keep the default `BIOSAREA=1340`. After `SYSTEM`
@@ -107,7 +111,7 @@ expansion RAM left mapped there.
 The MS-DOS sources and PC-88VA port code are [MIT-licensed](LICENSE).
 The [DOS 4.0 license](v4.0/LICENSE) credits IBM and Microsoft. Both
 notices are on the boot disk as `LICENSE.TXT` and `DOS4LIC.TXT`.
-[EDIT](v4.0/src/CMD/EDIT/EDITLIC.TXT) derives from Salvatore Sanfilippo’s
+[KEDIT](v4.0/src/CMD/EDIT/EDITLIC.TXT) derives from Salvatore Sanfilippo’s
 Kilo and tsupplis’s DOS port. Its BSD-2-Clause notice is on the disk as
 `EDITLIC.TXT`.
 [Ng](vendor/ng/LICENSE) has a separate BSD-style license. The disk

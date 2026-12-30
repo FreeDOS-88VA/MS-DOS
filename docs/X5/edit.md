@@ -1,9 +1,9 @@
-# EDIT on the PC-88VA
+# KEDIT on the PC-88VA
 
-Run `EDIT NOTES.TXT` to open or create a file, or `EDIT` for an
-untitled document. Use `EDIT /?` at COMMAND or F1 in the editor.
+Run `KEDIT NOTES.TXT` to open or create a file, or `KEDIT` for an
+untitled document. Use `KEDIT /?` at COMMAND or F1 in the editor.
 The interface is English on both disks. Document text can be Japanese.
-Set `JFP FEP` or `JFP ROM` at the prompt before starting EDIT.
+Set `JFP FEP` or `JFP ROM` at the prompt before starting KEDIT.
 
 | Key | Action |
 |---|---|
@@ -24,7 +24,7 @@ Set `JFP FEP` or `JFP ROM` at the prompt before starting EDIT.
 | Ctrl+Q | Quit. Repeat to discard unsaved changes. |
 
 The bindings assume the default VA key definitions. Left and Backspace
-both generate 08h. Use Ctrl+B for a nondestructive move. EDIT uses
+both generate 08h. Use Ctrl+B for a nondestructive move. KEDIT uses
 DOS CON for both input and display, so it needs no ANSI.SYS or IBM
 video BIOS. In the normal 80×25 mode it uses 22 document rows and two
 status rows, leaving the bottom row available for the VA labels.
@@ -35,7 +35,7 @@ enters the file.
 
 ## Files and recovery
 
-Use DOS 8.3 names and Shift-JIS text. EDIT checks byte boundaries,
+Use DOS 8.3 names and Shift-JIS text. KEDIT checks byte boundaries,
 including a 5Ch trail byte as in 表. It accepts ASCII, half-width
 kana, structurally valid CP932 pairs, tabs, LF or CRLF line endings
 and an optional final Ctrl-Z. It rejects dangling lead bytes and
@@ -49,7 +49,7 @@ If the destination has changed, check the name and contents before
 confirming with Ctrl+S. On failure, keep the editor open and use
 F2 to save elsewhere. If a rollback also fails, the message names
 the recovery files. A normal quit restores the console mode.
-EDIT adds no resident code.
+KEDIT adds no resident code.
 
 ## Source and checks
 
@@ -85,10 +85,10 @@ recovery, Japanese search and replacement, both input methods, and
 The tests use vaeg. Physical hardware and editing directly on 2D or
 2TD media remain unverified.
 
-## Footprint
+## Original X5 footprint
 
-Both builds produce the same 37,037-byte EDIT.EXE and 1,386-byte
-EDITLIC.TXT. Together they occupy 39 clusters of 1,024 bytes.
-The Japanese 2HD image has 655,360 bytes free and the English image
-has 657,408. IO.SYS and MSDOS.SYS match X4b byte for byte. The
+Before the rename both builds produced the same 37,037-byte EDIT.EXE and 1,386-byte
+EDITLIC.TXT. Together they occupied 39 clusters of 1,024 bytes.
+The Japanese 2HD image had 655,360 bytes free and the English image
+had 657,408. IO.SYS and MSDOS.SYS match X4b byte for byte. The
 COMMAND.COM difference is the generated version banner and its length.

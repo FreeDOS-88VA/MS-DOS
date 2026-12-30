@@ -1,11 +1,14 @@
-# EDIT uses compact model so the document can exceed one data segment.
+# KEDIT uses compact model so the document can exceed one data segment.
 hinc = ..\..\h
 cflags = -AC -Os -W3
 obj = edit.obj edcore.obj edcmd.obj docfile.obj screen.obj fsave.obj
 
-all: edit.exe
+all: kedit.exe edit.exe
 
-$(obj): editor.h screen.h profile.h fsave.h makefile
+$(obj) romedit.obj: editor.h screen.h profile.h fsave.h makefile
 
-edit.exe: $(obj)
-	$(link) /STACK:8192 edit+edcore+edcmd+docfile+screen+fsave,edit,NUL;
+kedit.exe: $(obj)
+	$(link) /STACK:8192 edit+edcore+edcmd+docfile+screen+fsave,kedit,NUL;
+
+edit.exe: romedit.obj fsave.obj
+	$(link) /STACK:8192 romedit+fsave,edit,NUL;
