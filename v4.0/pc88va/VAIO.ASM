@@ -474,7 +474,12 @@ KEYINT  PROC    FAR
         MOV     BX,OFFSET VRAMON
         IRET
 KINORMAL:
-        CMP     CL,0CH
+        CMP     CL,0F3H
+        JNE     KIKEY
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     VAEDROWS
+KIKEY:  CMP     CL,0CH
         JE      KIENTER
         CMP     CL,0DH
         JE      KIENTER
@@ -2078,6 +2083,52 @@ ESCATSET:
         MOV     AH,05H          ;Setatr, current attribute in mode 1.
         JMP     ESCROM
 ESCCOLORS DB    0,2,4,6,1,3,5,7 ;NEC ANSI RGB order -> VA GRB bits.
+
+; INT DCh AX=5641h CL=F3h, BX=1 hide or BX=2 show.
+; Reply AX=5644h, BH=previous label count, BL=usable row count.
+; ROM JFP needs its own visible system split. Project JFP can show its
+; composition in a temporary split while the editor owns all rows.
+VAEDROWS:
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        PUSH    CS
+        POP     DS
+        MOV     CH,[LABELON]
+        PUSH    CX
+        CMP     [FEPDRAWN],0
+        JNE     VAEDRESULT
+        CMP     [JFPMODE],0
+        JE      VAEDSET
+        CMP     [JFPMODE],3
+        JNE     VAEDRESULT
+VAEDSET:MOV     AX,2F00H
+        CMP     BX,1
+        JE      VAEDMODE
+        CMP     BX,2
+        JNE     VAEDRESULT
+        MOV     AL,10
+VAEDMODE:
+        CALL    LABELMODE
+        MOV     [JFPDIRTY],1
+VAEDRESULT:
+        POP     BX
+        CALL    LASTROW
+        MOV     BL,CL
+        INC     BL
+        MOV     AX,5644H
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        IRET
 
 ; The two layouts share the main framebuffer. The system buffer starts
 ; after all 25 main rows, so the split can change without copying text.

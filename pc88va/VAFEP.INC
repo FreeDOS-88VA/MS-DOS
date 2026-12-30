@@ -3,6 +3,10 @@
 FEPMax  EQU     30              ;Fits on one system row, including the prefix.
 FEPWIDE DB      0
 FEPDRAWN DB     0               ;System row taken from the soft-key renderer.
+IFNDEF VA98FEP
+FEPSAVEDPOS DW  0               ;Main cursor before opening a temporary split.
+FEPSAVEDATTR DW 0               ;Spltscn resets the main attribute.
+ENDIF
 FEPLEN  DW      0               ;Reading size in bytes (even).
 FEPPC   DW      0               ;Unresolved suffix length (0..4).
 FEPPEND DB      4 DUP (0)
@@ -533,12 +537,34 @@ FEPREADING:
 FEPRENDER:
         MOV     AX,[FEPLEN]
         OR      AX,[FEPPC]
-        JZ      FEPRESTORE
+        JNZ     FEPHASUI
+        JMP     FEPRESTORE
+FEPHASUI:
 IFNDEF VA98FEP
         CMP     [FEPDRAWN],0
         JNE     FEPPAINT
+        CMP     [LABELON],0
+        JNE     FEPNORMAL
+        ; Reuse the system buffer for composition. Preserve the
+        ; editor's last row and return to it after confirmation.
+        MOV     AH,26H
+        INT     83H
+        MOV     CS:[FEPSAVEDPOS],DX
+        MOV     AX,2700H
+        XOR     DX,DX
+        INT     83H
+        MOV     CS:[FEPSAVEDATTR],DX
+        CALL    SPLIT24
+        MOV     DX,CS:[FEPSAVEDPOS]
+        JC      FEPHIDDEN
+        CALL    FEPLOC
+        JMP     SHORT FEPACTIVE
+FEPHIDDEN:
+        RET
+FEPNORMAL:
         MOV     AX,2F00H
         INT     83H
+FEPACTIVE:
         MOV     CS:[FEPDRAWN],1
 FEPPAINT:
         MOV     AH,26H          ;Askloc main cursor as in GRAPHMARK.
@@ -602,6 +628,17 @@ FEPRESTORE:
         CMP     [FEPDRAWN],0
         JE      FEPRRET
         MOV     [FEPDRAWN],0
+        CMP     [LABELON],0
+        JNE     FEPKEYROW
+        MOV     BP,OFFSET MAIN25
+        MOV     CX,1
+        CALL    SETSPLIT
+        MOV     AX,0500H
+        MOV     DX,CS:[FEPSAVEDATTR]
+        INT     83H
+        MOV     DX,CS:[FEPSAVEDPOS]
+        JMP     SHORT FEPLOC
+FEPKEYROW:
         MOV     AX,2F0AH
         INT     83H
         MOV     CS:[JFPDIRTY],1
@@ -609,6 +646,11 @@ FEPRESTORE:
         PUSH    CS
         POP     DS
 FEPRRET:RET
+FEPLOC: MOV     AH,08H
+        INT     83H
+        PUSH    CS
+        POP     DS
+        RET
 ENDIF
 
 ; VA and VA2 return AH=start, AL=length, reversed relative to the local

@@ -126,8 +126,8 @@ def development(raw, system, tools, inc, lib):
     standard = {n for n in lib if n.endswith(('CE.LIB', '.OBJ'))}
     notices = {n: system[n] for n in ('DOS4LIC.TXT', 'LICENSE.TXT')}
     first = {n: system[n] for n in ('IO.SYS', 'MSDOS.SYS', 'COMMAND.COM', 'CONFIG.SYS',
-                                    'JFP.COM', 'VA98.COM')}
-    first['AUTOEXEC.BAT'] = text('@ECHO OFF', 'PATH A:\\;B:\\', 'PROMPT $P$G', 'JFP FEP',
+                                    'JFP.COM', 'VA98.COM', 'VRAM.COM')}
+    first['AUTOEXEC.BAT'] = text('@ECHO OFF', 'PATH A:\\;B:\\', 'PROMPT $P$G', 'JFP FEP', 'VA98 /R',
                                  'SET INCLUDE=B:\\INC', 'SET LIB=B:\\LIB', 'SET TMP=A:\\')
     first.update({n: v for n, v in tools.items() if n not in extra})
     first.update(SAMPLES)
@@ -153,8 +153,10 @@ def development(raw, system, tools, inc, lib):
 
 def hard_disk(system, tools, inc, lib):
     root = {n: system[n] for n in ('IO.SYS', 'MSDOS.SYS', 'COMMAND.COM', 'CONFIG.SYS')}
+    root['CONFIG.SYS'] = root['CONFIG.SYS'].replace(
+        b'REM INSTALL=VRAM.COM', b'REM INSTALL=C:\\DOS\\VRAM.COM')
     root['AUTOEXEC.BAT'] = text('@ECHO OFF', 'PATH C:\\;C:\\DOS;C:\\MSC', 'PROMPT $P$G',
-                                 'JFP FEP', 'SET INCLUDE=C:\\MSC\\INC',
+                                 'JFP FEP', 'VA98 /R', 'SET INCLUDE=C:\\MSC\\INC',
                                  'SET LIB=C:\\MSC\\LIB', 'SET TMP=C:\\WORK')
     root['DOS'] = {n: v for n, v in system.items() if n not in root}
     root['MSC'] = dict(tools, INC=inc, LIB=lib)

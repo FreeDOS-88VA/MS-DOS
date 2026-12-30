@@ -65,6 +65,27 @@ static int fepmode = TRUE;				/* now FEP mode			*/
 static int fepforce = 0;				/* force FEP to mode	*/
 #endif
 
+/* VA DOS can lend the editor its system row. Older BIOS builds
+ * leave AX unchanged, so retain their termcap geometry. */
+static int saved_labels;
+int va_editor_rows;
+
+static void
+va_screen(operation)
+int operation;
+{
+        union REGS before, after;
+
+        before.x.ax = 0x5641;
+        before.x.cx = 0xf3;
+        before.x.bx = operation;
+        int86(0xdc, &before, &after);
+        if (after.x.ax == 0x5644 && operation == 1) {
+                saved_labels = after.h.bh;
+                va_editor_rows = after.h.bl;
+        }
+}
+
 /*
  * This function gets called once, to set up
  * the terminal channel.
@@ -134,6 +155,7 @@ ttraw() {
                         return(FALSE);
                 }
         }
+        va_screen(1);
         setttysize();
 #ifdef	IBMPC	/* 90.02.23  by S.Yoshida */
         assignkey();
@@ -174,6 +196,9 @@ ttclose() {
 
 ttcooked() {
         ttflush();
+        if (va_editor_rows && saved_labels)
+                va_screen(2);
+        va_editor_rows = 0;
         if (dosversion > 1) {
                 inregs.h.ah = 0x33;	/* Reset BREAK check status.	*/
                 inregs.h.al = 0x01;

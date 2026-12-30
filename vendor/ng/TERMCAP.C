@@ -111,6 +111,10 @@ tgetnum(name)
         register char *p;
         int num;
 
+        extern int va_editor_rows;
+        if (name[0] == 'l' && name[1] == 'i' && va_editor_rows)
+                return va_editor_rows;
+
         if ((p = getcap(name)) == NULL || *p++ != '#')
                 return -1;
         num = 0;

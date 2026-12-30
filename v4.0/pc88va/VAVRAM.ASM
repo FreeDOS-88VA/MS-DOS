@@ -61,14 +61,32 @@ START:  CLD
         MOV CL,0F2H
         INT 0DCH
         CMP AX,5643H
-        JE ALREADY
+        JNE CHECKABI
+        JMP ALREADY
+CHECKABI:
         CMP AX,5642H
-        JNE BAD
+        JNE BADABI
         MOV AX,CS
         CMP AX,9000H
-        JAE BAD
+        JB CHECKVA98
+BADABI: JMP BAD
+CHECKVA98:
         MOV WORD PTR [FLAGPTR],BX
         MOV WORD PTR [FLAGPTR+2],DX
+        ; VA98's INT 18h hook owns a different use of this window.
+        MOV AX,3518H
+        INT 21H
+        CMP BYTE PTR ES:[BX],0EBH
+        JNE FREEENV
+        CMP WORD PTR ES:[BX+2],4156H
+        JNE FREEENV
+        CMP WORD PTR ES:[BX+4],3839H
+        JNE FREEENV
+        CMP WORD PTR ES:[BX+6],4351H
+        JNE FREEENV
+        MOV DX,OFFSET VA98MSG
+        JMP REPORT
+FREEENV:
         MOV AX,DS:[2CH]
         OR AX,AX
         JZ ARENA
@@ -102,7 +120,7 @@ NEXT:   CMP AX,0A000H
         CMP AL,1
         JE EXTEND
 BAD:    MOV DX,OFFSET ERRORMSG
-        MOV AH,9
+REPORT: MOV AH,9
         INT 21H
         MOV AX,4C01H
         INT 21H
@@ -194,6 +212,7 @@ FAILED: POP AX
         OUT DX,AL
         JMP BAD
 ERRORMSG DB 'VRAM needs PC-88VA, 640 KB and text mode.',13,10,'$'
+VA98MSG DB 'Unload VA98 with VA98 /U before running VRAM.',13,10,'$'
 ACTIVE DB 'VRAM active: 640 + 256 = 896 KB.',13,10,0
 CODE ENDS
         END ENTRY
