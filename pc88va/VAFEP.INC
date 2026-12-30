@@ -41,6 +41,9 @@ FEPKEY: PUSH    CS
         OR      BX,BX           ;Like the ROM, don't switch mid-reading.
         JNZ     FEPUSED
         XOR     [FEPWIDE],1
+IFDEF VA98FEP
+        CALL    JIDLE
+ENDIF
 FEPUSED:STC
         RET
 FEPKEY1:CMP     [FEPWIDE],0
@@ -196,6 +199,7 @@ FEPENTER1:
         STC
         RET
 
+IFNDEF VA98FEP
 ; The status path caches one byte. Only CINP removes CHAR; no new key is
 ; examined until all confirmed bytes have been read.
 FEPBYTE:MOV     AL,CS:[BX]
@@ -221,6 +225,7 @@ FEPFL1: MOV     AH,0AH
 FEPFL2: PUSH    CS
         POP     DS
         RET
+ENDIF
 FEPRESET:
         CALL    FEPEDIT
         MOV     [FEPLEN],0
@@ -529,6 +534,7 @@ FEPRENDER:
         MOV     AX,[FEPLEN]
         OR      AX,[FEPPC]
         JZ      FEPRESTORE
+IFNDEF VA98FEP
         CMP     [FEPDRAWN],0
         JNE     FEPPAINT
         MOV     AX,2F00H
@@ -549,6 +555,7 @@ FEPPAINT:
         PUSH    CS
         POP     DS
         CLD
+ENDIF
         MOV     AL,[FEPCHOICE]
         OR      AL,AL
         JZ      FEPUIREADING
@@ -574,6 +581,11 @@ FEPUI1: LODSB
 FEPUISTR:
         MOV     SI,OFFSET FEPPFX
 FEPUIOUT:
+IFDEF VA98FEP
+        JMP     JSHOW
+FEPRESTORE:
+        JMP     JIDLE
+ELSE
         MOV     AX,0200H        ;Putstr, explicit mode-1 attribute.
         MOV     DX,0070H
         INT     83H
@@ -597,6 +609,7 @@ FEPRESTORE:
         PUSH    CS
         POP     DS
 FEPRRET:RET
+ENDIF
 
 ; VA and VA2 return AH=start, AL=length, reversed relative to the local
 ; 618JFP transcription. Use them only within the validated output span.

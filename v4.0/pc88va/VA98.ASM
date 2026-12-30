@@ -484,7 +484,16 @@ LAUNCH: MOV     SP,OFFSET STKTOP
         JMP     EXECERR
 RESIZED:
         ; Protect the EXEC entry while the temporary vectors are live.
-        CALL    GUARDBREAK
+        MOV     AX,4A47H
+        XOR     BX,BX
+        MOV     CL,0F0H
+        INT     0DCH
+        CMP     AX,474AH
+        JNE     NOJFP
+        CMP     BX,3
+        JNE     NOJFP
+        MOV     [JREADY],1
+NOJFP:  CALL    GUARDBREAK
         CALL    GETBUSY
         MOV     [TAILSEG],DS
         MOV     [FCB1SEG],DS
@@ -847,7 +856,7 @@ DONE6F: IRET
 TABLE6F:MOV     CS:[SESSION],1
         PUSH    CS
         POP     DS
-        MOV     DX,OFFSET FEPWORK
+        MOV     DX,OFFSET WORK6F
         IRET
 READ6F: MOV     DX,CS:[FEPWORD]
         IRET
@@ -881,6 +890,7 @@ KEY6F:  CMP     CS:[SESSION],0
         CMP     AX,0A000H
         JAE     BADKEY
         MOV     WORD PTR [SI+5AH],100H
+        CALL    JKEY
 BADKEY: POP     CX
         POP     AX
         IRET
@@ -1061,6 +1071,12 @@ PLANAR:
         JMP     SHORT DISPLAYDONE
 RESTORETEXT:
         CLD
+        PUSH    CS
+        POP     DS
+        CALL    FEPEDIT
+        MOV     [FEPLEN],0
+        MOV     [FEPPC],0
+        MOV     [FEPWIDE],0
         MOV     SI,OFFSET PORTS
         CALL    CGSET
         MOV     DX,153H
@@ -1097,6 +1113,146 @@ DISPLAYDONE:
         POP     AX
         RET
 
+VA98FEP EQU 1
+        INCLUDE VAFEP.INC
+; Run the project front end only for temporary graphics sessions.
+; The editor consumes the physical key after this call.
+JKEY:   CMP     CS:[JREADY],0
+        JE      JEXIT
+        CMP     CS:[GRAPHICS],0
+        JE      JEXIT
+        CMP     SI,0FF9CH
+        JA      JEXIT
+        MOV     AX,SI
+        ADD     AX,63H
+        MOV     CL,4
+        SHR     AX,CL
+        MOV     CX,DS
+        ADD     AX,CX
+        JC      JEXIT
+        CMP     AX,0A000H
+        JB      JSTART
+JEXIT:  RET
+JSTART:
+        PUSH    BX
+        PUSH    DX
+        PUSH    DI
+        PUSH    BP
+        PUSH    ES
+        PUSH    DS
+        PUSH    SI
+        CLD
+        MOV     DX,153H
+        IN      AL,DX
+        AND     AL,0FH
+        CMP     AL,4
+        JNE     JPLAIN
+        MOV     AH,0AH
+        INT     82H
+        JNC     JPEEK
+JPLAIN:
+        CLC
+        JMP     SHORT JRAW
+JPEEK:  PUSH    CS
+        POP     ES
+        CALL    FEPKEY
+JRAW:   POP     SI
+        POP     DS
+        JNC     JEND
+        MOV     WORD PTR [SI+5AH],0
+        CMP     CS:[FEPREAD],0
+        JE      JEND
+        MOV     CS:[FEPREAD],0
+        XOR     BX,BX
+JLEN:   CMP     BYTE PTR CS:[FEPBUF+BX],0
+        JE      JTEXT
+        INC     BX
+        CMP     BX,FEPVISIBLE
+        JB      JLEN
+JTEXT:  OR      BX,BX
+        JZ      JEND
+        MOV     WORD PTR [SI+6],0
+        MOV     [SI+0EH],BX
+        MOV     [SI+10H],CS
+        MOV     WORD PTR [SI+12H],OFFSET FEPBUF
+        MOV     WORD PTR [SI+58H],0
+        MOV     WORD PTR [SI+5CH],0
+        MOV     WORD PTR [SI+5AH],200H
+JEND:   POP     ES
+        POP     BP
+        POP     DI
+        POP     DX
+        POP     BX
+JRET:   RET
+JREADY  DB      0
+JFONT   DB      32 DUP (0)
+; Plane 2 is private to the wrapper. Place short readings between
+; the editor status fields and move longer ones above the status row.
+JSTRIP  EQU     362*80
+JTOP    EQU     JSTRIP-16*80
+JMODE   DB      '[H]',0
+JIDLE:  CMP     [FEPWIDE],0
+        JE      JCLEAR
+        MOV     SI,OFFSET JMODE
+        JMP     SHORT JSHOW
+JCLEAR: MOV     AX,0C800H
+        MOV     ES,AX
+        MOV     DI,JTOP
+        XOR     AX,AX
+        MOV     CX,1280
+        CLD
+        REP     STOSW
+        RET
+JSHOW:  CALL    JCLEAR
+        MOV     DI,JSTRIP+12
+        XOR     BX,BX
+JCOUNT: CMP     BYTE PTR [SI+BX],0
+        JE      JNEXT
+        INC     BX
+        CMP     BX,48
+        JBE     JCOUNT
+        MOV     DI,JTOP
+JNEXT:  LODSB
+        OR      AL,AL
+        JZ      JRET
+        MOV     DL,AL
+        XOR     DH,DH
+        CMP     AL,80H
+        JB      JFETCH
+        CMP     AL,0A0H
+        JB      JPAIR
+        CMP     AL,0E0H
+        JB      JFETCH
+JPAIR:
+        XCHG    DH,DL
+        LODSB
+        MOV     DL,AL
+JFETCH: PUSH    SI
+        PUSH    DI
+        PUSH    ES
+        PUSH    CS
+        POP     ES
+        MOV     BP,OFFSET JFONT
+        MOV     AH,23H
+        INT     83H
+        POP     ES
+        MOV     SI,OFFSET JFONT
+        MOV     CX,16
+JLINE:  MOVSB
+        OR      DH,DH
+        JZ      JHALF
+        MOVSB
+        DEC     DI
+JHALF:  ADD     DI,79
+        LOOP    JLINE
+        POP     DI
+        POP     SI
+        INC     DI
+        OR      DH,DH
+        JZ      JNEXT
+        INC     DI
+        JMP     SHORT JNEXT
+
 SESSION DB      0
 GRAPHICS DB     0
 VEC6F   DW      OFFSET FEP6F
@@ -1104,7 +1260,7 @@ SEG6F   DW      0
 OWN6F   DB      0
 FEPMODE DB      0
 FEPWORD DW      0
-FEPWORK DB      100H DUP (0)
+WORK6F DB      100H DUP (0)
 
 PORTS   DW      60H,60H,62H,62H
 CHILD   DW      0

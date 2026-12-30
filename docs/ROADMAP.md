@@ -643,7 +643,9 @@ on the same VA configuration before and after the change.
 - [N14 — Ichitaro status labels](N1-va98.md#character-generator)
   reads VA BIOS glyphs through trapped PC-98 character generator ports.
   Check the page, line and column indicators on VA and VA2.
-- Next investigate JFP conversion. Exclude both ATOK6 drivers.
+- [N15 — Japanese input](N1-va98.md#japanese-input) shares the project
+  front end with the temporary launcher. Confirm 日本語, hiragana and
+  katakana on both vaeg models without either ATOK6 driver.
 
 ## Follow-ups
 - F1 accepted 2026-11-23 (`docs/F1-small-fixes.md`): FORMAT /S (SASI and
