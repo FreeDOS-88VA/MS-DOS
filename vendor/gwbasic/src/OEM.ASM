@@ -12,6 +12,8 @@ FKEY40 db 6,5,1
 FKEY80 db 6,10,1
 KeepScreen db 0
 QuietVideo db 0
+SplitKeys db 0                  ; logical row 25 is the DOS system split
+ShellKeys db 0
 CRTMOD db 3
 TXTFGC db 7
 TXTBGC db 0
@@ -79,8 +81,9 @@ ConsoleInit:
         mov ACTPAG,0
         call GRPSIZ
         call ResetCoords
+        call TakeKeys
         mov al,80
-        mov cl,24              ; leave the DOS/FEP split alone
+        mov cl,25              ; 24 text rows and the BASIC key line
         call SCNSWI
         cmp KeepScreen,0
         je InitClear
@@ -98,8 +101,38 @@ InitDone:
         pop cx
         pop bx
         pop ax
+        ret
+
+; SHELL gives DOS its labels back. SEGINI is also called during initial
+; data relocation, before the editor is ready to repaint.
 SEGINI:
+        cmp ShellKeys,0
+        je KeysDone
+        mov ShellKeys,0
+        push bx
+        mov ah,26h              ; continue below the child shell output
+        int 83h
+        jc ResumeKeys
+        add dx,0101h
+        mov CSRX,dh
+        mov CSRY,dl
+ResumeKeys:
+        call TakeKeys
+        extrn KEYDSP:near
+        call KEYDSP
+        pop bx
+        ret
 TermDevices:
+        cmp SplitKeys,0
+        je KeysDone
+        mov ShellKeys,1
+ReturnKeys:
+        cmp SplitKeys,0
+        je KeysDone
+        mov SplitKeys,0
+        mov ax,2f0ah            ; SftCtl, restore shift-aware DOS labels
+        int 83h
+KeysDone:
         ret
 GWTERM:
         call SCNTRM
@@ -108,7 +141,7 @@ GWTERM:
         mov ax,2503h
         int 83h
 TermDone:
-        ret
+        jmp ReturnKeys
 
 ; Save the V3 window, map TVRAM for one operation and restore both
 ; the bank register and IF before returning to DOS or the BIOS.
@@ -136,6 +169,24 @@ UnmapText macro
         pop es
 endm
 
+; Keep VAIO's split and cursor geometry. With DOS labels hidden, row
+; 25 is already contiguous and SftCtl must stay off. Redirected jobs
+; leave the screen to DOS.
+TakeKeys:
+        cmp KeepScreen,0
+        jne TakeDone
+        MapText
+        mov bx,es:[7f20h+14h]  ; split 1 height in rasters
+        UnmapText
+        cmp bx,16
+        jne TakeDone
+        mov ax,2f00h            ; stop ROM Shift redraws before KEYDSP
+        int 83h
+        jc TakeDone
+        mov SplitKeys,1
+TakeDone:
+        ret
+
 ; DH=column, DL=row. DOS mode 1 has two bytes per cell per plane.
 Cell:
         push ax
@@ -143,6 +194,12 @@ Cell:
         dec dl
         mul dl
         mov di,ax
+        cmp dl,24               ; zero-based row of the soft keys
+        jne CellColumn
+        cmp SplitKeys,0
+        je CellColumn
+        add di,160              ; VAIO reserves a full 25 rows before split 1
+CellColumn:
         mov al,dh
         xor ah,ah
         dec ax
@@ -794,7 +851,7 @@ GRPSIZ:
 SWIDTH:
         cmp al,80
         jne ModeError
-        cmp cl,24
+        cmp cl,LINCNT
         jne ModeError
         clc
         ret
