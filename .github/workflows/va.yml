@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make -j2 all check
+      - run: make -j2 all check dev hdd
       - name: Prepare and verify release files
         if: github.event_name == 'push' && github.ref_type == 'tag'
         run: bash pc88va/build/release.sh "$GITHUB_REF_NAME"
@@ -45,7 +45,9 @@ jobs:
         run: |
           disk="msdos4-pc88va-2hd-$GITHUB_REF_NAME.d88"
           archive="msdos4-va-$GITHUB_REF_NAME-src.tar.xz"
-          sha256sum "$disk" "$disk.xz" "$archive" | cmp - SHA256SUMS
+          dev="msdos4-va-$GITHUB_REF_NAME-dev.zip"
+          hdd="msdos4-va-$GITHUB_REF_NAME-dev-40m.hdi.xz"
+          sha256sum "$disk" "$disk.xz" "$archive" "$dev" "$hdd" | cmp - SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --title "PC-88VA $GITHUB_REF_NAME" \
-            "$disk" "$disk.xz" "$archive" SHA256SUMS
+            "$disk" "$disk.xz" "$archive" "$dev" "$hdd" SHA256SUMS

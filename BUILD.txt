@@ -17,16 +17,29 @@ with the bundled DOS tools under emu2. No separate MS-C installation
 is required. For the Shift-JIS editors, see vendor/ng/README.md
 and vendor/jstevie/README.md. See vendor/less/README.md for the pager.
 
+Run make -j2 all check dev hdd to also build these files in out/:
+  msdos4-va-dev.zip          Three 2HD images and instructions
+  msdos4-va-dev-40m.hdi      Bootable SASI disk
+  msdos4-va-dev-40m.hdi.xz   Compressed copy
+
+Use writable copies. Boot MSC510-1 in A: with MSC510-2 in B: and run
+TEST. Disk 3 supplies alternate libraries and additional build tools.
+For HDD boot, configure SASI unit 1 for 40 MB with two floppy drives
+and no 2TD drives. Run CD \WORK then TEST. The HDD includes the system
+commands in C:\DOS and the tools from v4.0/src/TOOLS in C:\MSC.
+TEST builds and runs C and MASM examples. LINK warning L4021 is expected
+for the COM example, which uses the stack provided by DOS.
+
 From the checkout, `make dist` creates out/msdos4-va-4-src.tar.xz. Set
 VERSION=N to change the archive version. To build the optional English
 message variant instead, run `make MESSAGES=en` after extraction or in
 the checkout. The source tarball always defaults to Japanese messages.
 
 A checkout also accepts dated versions such as 4.0.1-20261227.
-After a clean Japanese build, run
+After running make -j2 all check dev hdd, run
   bash pc88va/build/release.sh 4.0.1-20261227
 to verify an offline rebuild and stage the disk, XZ, source archive
-and three-file SHA256SUMS under build/release/. The staged disk is
+plus the development ZIP, compressed HDI and five-file SHA256SUMS under build/release/. The staged disk is
 msdos4-pc88va-2hd-4.0.1-20261227.d88 for that example. This local command
 creates no tag or GitHub release. It needs Bash, GNU tar, sha256sum
 and cmp in addition to the tools above.
