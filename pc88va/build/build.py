@@ -215,6 +215,17 @@ def build_program(dos, root, tools, env, source_dir, target, flags=(), asm=(), s
     return expect(work / target)
 
 
+def build_gwbasic(dos, root, tools):
+    """Use the link order from the reconstruction. GWDATA and BIBOOT bookend the image."""
+    work = root / 'GWBASIC'
+    shutil.copytree(root.parent / 'vendor/gwbasic/src', work)
+    for line in (work / 'GWBASIC.LNK').read_text(encoding='ascii').splitlines():
+        if line.rstrip('+').endswith('.OBJ'):
+            dos.run(work, tools / 'MASM.EXE', '-t', line.split('.')[0] + ';')
+    dos.run(work, tools / 'LINK.EXE', '@GWBASIC.LNK')
+    return expect(work / 'GWBASIC.EXE')
+
+
 def build_vz(dos, root, tools):
     """Assemble the VA4 target with MASM 5.10, preserving VZ.LNK order."""
     work = root / 'VZ'
@@ -308,6 +319,7 @@ def main():
     nmake('DOS')
     nmake('BIOS', 'msbio.cl1', *(m.lower() + '.obj' for m in SYSINIT_OBJECTS))
     built = {
+        'GWBASIC.EXE': build_gwbasic(dos, root, tools),
         'VZ.COM': build_vz(dos, root, tools),
         'NG.COM': build_program(dos, root, tools, env, 'ng', 'NG.COM', asm=('RAWGETC',)),
         'VI.EXE': build_program(dos, root, tools, env, 'jstevie', 'VI.EXE',
@@ -401,6 +413,7 @@ def main():
     text['DOS4LIC.TXT'] = dos_text((tree / 'v4.0/LICENSE').read_bytes())
     text['NGLIC.TXT'] = dos_text((tree / 'vendor/ng/LICENSE').read_bytes())
     text['LESSLIC.TXT'] = dos_text((tree / 'vendor/less/LICENSE').read_bytes())
+    text['GWLIC.TXT'] = dos_text((tree / 'vendor/gwbasic/LICENSE').read_bytes())
     vz = tree / 'vendor/vz'
     text['VZLIC.TXT'] = dos_text((vz / 'LICENSE').read_bytes())
     text['VZVA4.DOC'] = dos_text((vz / 'VZVA4.DOC').read_bytes())
