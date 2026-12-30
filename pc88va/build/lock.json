@@ -4,6 +4,7 @@
     "paths": [
       "LICENSE",
       "pc88va",
+      "vendor/ng",
       "v4.0/LICENSE",
       "v4.0/pc88va",
       "v4.0/src/TOOLS",

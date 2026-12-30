@@ -9,6 +9,9 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
   2TD からの起動 (2TD があると SASI のドライブ名は 2TD の後になります)
   FORMAT / SYS、PC-Engine にも対応した HDD 起動メニュー
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
+  NG ファイル名  Shift-JIS 対応エディタ Ng (ライセンスは NGLIC.TXT)
+  Ctrl-X Ctrl-S で保存、Ctrl-X Ctrl-C で終了。日本語入力は先に JFP FEP を実行。
+  VA98 /?  PC-98 用アプリケーションの一部を実行する互換ツール
   MOVE でファイルの移動とディレクトリの改名 (使い方は MOVE /?)
   MEM /C でモジュール別の通常メモリ使用量を表示 (使い方は MEM /?)
   DELTREE でディレクトリとその内容を削除 (使い方は DELTREE /?)
