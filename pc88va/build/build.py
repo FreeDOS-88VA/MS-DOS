@@ -196,35 +196,23 @@ def expect(path):
     raise SystemExit('missing build output: ' + str(path))
 
 
-def build_vi(dos, root, tools, env):
-    """Build JSTEVIE's generic DOS port with the bundled Microsoft C 5.10."""
-    vi = root / 'VI'
-    shutil.copytree(root.parent / 'vendor/jstevie', vi)
+def build_program(dos, root, tools, env, source_dir, target, flags=(), asm=(), stack=8192):
+    """Build a large-model 8086 program using the bundled Microsoft C 5.10."""
+    stem = Path(target).stem
+    work = root / stem
+    shutil.copytree(root.parent / 'vendor' / source_dir, work)
     objects = []
-    for source in sorted(vi.glob('*.C')):
-        dos.run(vi, tools / 'CL.EXE', '-c', '-AL', '-Os', '-Gs', '-DDOS', '-DSJIS',
-                source.name, env=env)
+    for source in sorted(work.glob('*.C')):
+        dos.run(work, tools / 'CL.EXE', '-c', '-AL', '-Os', *flags, source.name, env=env)
         objects.append(source.stem + '.OBJ')
-    response = ' +\n'.join(objects) + '\nVI.EXE/NOE/NOI/ST:8192/F/PACKCODE\nNUL\nLLIBCE;\n'
-    (vi / 'VI.LNK').write_bytes(dos_text(response.encode('ascii')))
-    dos.run(vi, tools / 'LINK.EXE', '@VI.LNK', env=env)
-    return expect(vi / 'VI.EXE')
-
-
-def build_ng(dos, root, tools, env):
-    """Build Ng with the bundled 8086 large-model compiler and runtime."""
-    ng = root / 'NG'
-    shutil.copytree(root.parent / 'vendor/ng', ng)
-    objects = []
-    for source in sorted(ng.glob('*.C')):
-        dos.run(ng, tools / 'CL.EXE', '-c', '-AL', '-Os', source.name, env=env)
-        objects.append(source.stem + '.OBJ')
-    dos.run(ng, tools / 'MASM.EXE', '-Mx', 'RAWGETC;', env=env)
-    objects.append('RAWGETC.OBJ')
-    response = ' +\n'.join(objects) + '\nNG.COM/NOE/NOI/ST:8192/F/PACKCODE\nNUL\nLLIBCE;\n'
-    (ng / 'NG.LNK').write_bytes(dos_text(response.encode('ascii')))
-    dos.run(ng, tools / 'LINK.EXE', '@NG.LNK', env=env)
-    return expect(ng / 'NG.COM')
+    for module in asm:
+        dos.run(work, tools / 'MASM.EXE', '-Mx', module + ';', env=env)
+        objects.append(module + '.OBJ')
+    response = ' +\n'.join(objects) + f'\n{target}/NOE/NOI/ST:{stack}/F/PACKCODE\nNUL\nLLIBCE;\n'
+    linkfile = stem + '.LNK'
+    (work / linkfile).write_bytes(dos_text(response.encode('ascii')))
+    dos.run(work, tools / 'LINK.EXE', '@' + linkfile, env=env)
+    return expect(work / target)
 
 
 def main():
@@ -306,7 +294,13 @@ def main():
     nmake('INC')
     nmake('DOS')
     nmake('BIOS', 'msbio.cl1', *(m.lower() + '.obj' for m in SYSINIT_OBJECTS))
-    built = {'NG.COM': build_ng(dos, root, tools, env), 'VI.EXE': build_vi(dos, root, tools, env)}
+    built = {
+        'NG.COM': build_program(dos, root, tools, env, 'ng', 'NG.COM', asm=('RAWGETC',)),
+        'VI.EXE': build_program(dos, root, tools, env, 'jstevie', 'VI.EXE',
+                                flags=('-Gs', '-DDOS', '-DSJIS')),
+        'LESS.EXE': build_program(dos, root, tools, env, 'less', 'LESS.EXE',
+                                  flags=('-Gs', '-I.'), stack=12288),
+    }
     for name, (directory, product) in lock['programs'].items():
         nmake(directory)
         built[name] = expect(src / directory / product)
@@ -387,6 +381,7 @@ def main():
     text['LICENSE.TXT'] = dos_text((tree / 'LICENSE').read_bytes())
     text['DOS4LIC.TXT'] = dos_text((tree / 'v4.0/LICENSE').read_bytes())
     text['NGLIC.TXT'] = dos_text((tree / 'vendor/ng/LICENSE').read_bytes())
+    text['LESSLIC.TXT'] = dos_text((tree / 'vendor/less/LICENSE').read_bytes())
     text['VILIC.TXT'] = dos_text((tree / 'vendor/jstevie/LICENSE').read_bytes())
     text['EDITLIC.TXT'] = dos_text((tree / 'v4.0/src/CMD/EDIT/EDITLIC.TXT').read_bytes())
     files = [('IO.SYS', iosys, 0x07), ('MSDOS.SYS', msdos_sys, 0x07),
