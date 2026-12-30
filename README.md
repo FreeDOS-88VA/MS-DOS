@@ -42,7 +42,7 @@ from [tsupplis/msdos40-kernel](https://github.com/tsupplis/msdos40-kernel),
 which builds on [Howard M. Harte’s MS-DOS 4.01 reconstruction](https://github.com/lotharsm/MS-DOS/tree/dos-4.01-reconstructed).
 See the [upstream inventory](docs/X0-upstream.md) for the revisions and VA compatibility checks.
 
-The 2HD disk includes [Ng](vendor/ng/README.md), [JSTEVIE](vendor/jstevie/README.md), [less](vendor/less/README.md) and VA98.COM.
+The 2HD disk includes [VZ Editor](vendor/vz/README.md), [Ng](vendor/ng/README.md), [JSTEVIE](vendor/jstevie/README.md), [less](vendor/less/README.md) and VA98.COM.
 Use `NG NOTE.TXT` to edit a Shift-JIS file. AUTOEXEC.BAT starts `JFP FEP` at boot. Save with Ctrl-X Ctrl-S and quit with Ctrl-X Ctrl-C.
 For vi, run `VI NOTE.TXT`, press i to insert, then Esc and ZZ to save and quit.
 View a Shift-JIS file with `LESS NOTE.TXT`. Space pages forward, b pages
@@ -114,6 +114,7 @@ notices are on the boot disk as `LICENSE.TXT` and `DOS4LIC.TXT`.
 [KEDIT](v4.0/src/CMD/EDIT/EDITLIC.TXT) derives from Salvatore Sanfilippo’s
 Kilo and tsupplis’s DOS port. Its BSD-2-Clause notice is on the disk as
 `EDITLIC.TXT`.
+[VZ Editor](vendor/vz/LICENSE) ships with its BSD-3-Clause notice as `VZLIC.TXT`.
 [Ng](vendor/ng/LICENSE) has a separate BSD-style license. The disk
 includes its notice as `NGLIC.TXT`. See [JSTEVIE notices](vendor/jstevie/LICENSE)
 and `VILIC.TXT` for the vi editor and its regular expression library.
