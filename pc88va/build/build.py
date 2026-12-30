@@ -262,7 +262,9 @@ def main():
     include = tree / 'v4.0/src/CMD/COMMAND/VAREL.INC'
     if not include.is_file():
         raise SystemExit('the MS-DOS source does not include the R1 boot banner')
-    include.write_bytes("\tDB\t'Release {date} ({track}, {short_commit})'\n".format(**banner).encode('ascii'))
+    release = version.get('release')
+    display = release or '{date} ({track}, {short_commit})'.format(**banner)
+    include.write_bytes(f"\tDB\t'Release {display}'\n".encode('ascii'))
     root = tree / 'v4.0'
     src = root / 'src'
     tools = src / 'TOOLS'
@@ -428,7 +430,7 @@ def main():
     files += [(name, built[name], 0x20) for name in sorted(built)]
     serial = int(disk['serial'].replace('-', ''), 16)
     raw = compose(boot, files, disk['label'], fat_date, serial)
-    image = d88(raw, disk['d88_name'])
+    image = d88(raw, release if release and len(release) <= 16 else disk['d88_name'])
     (out / disk['image']).write_bytes(image)
     record = {
         'distribution': 'msdos4-va',

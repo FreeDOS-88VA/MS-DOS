@@ -38,7 +38,14 @@ def identity():
         milestone = re.match(r'topic/([a-z](?:0|[1-9][0-9]*)(?:\.[1-9][0-9]*)*'
                              r'(?:[a-z](?:[1-9][0-9]*)?)?)(?:-|$)', branch)
         track = milestone[1] if milestone and len(milestone[1]) <= 25 else 'main'
-        return {'commit': commit, 'track': track, 'timestamp': int(timestamp)}
+        result = {'commit': commit, 'track': track, 'timestamp': int(timestamp)}
+        tags = git(ROOT, 'tag', '--points-at', 'HEAD').decode().splitlines()
+        releases = [tag for tag in tags
+                    if re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-[0-9]{8}', tag)]
+        if len(releases) == 1:
+            result['release'] = releases[0]
+            result['track'] = 'main'
+        return result
     return json.loads((ROOT / 'VERSION').read_text())
 
 

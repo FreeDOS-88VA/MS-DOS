@@ -27,6 +27,10 @@ cp "out/$archive" "$scratch/files/"
 (
     cd "$scratch/files"
     xz -dc "$disk.xz" | cmp - "$disk"
+    if (( ${#tag} <= 16 )); then
+        printf '%s' "$tag" | cmp -n "${#tag}" - "$disk"
+    fi
+    LC_ALL=C grep -aFq "Release $tag" "$disk"
     tar -xJf "$archive" -C ..
     # The archive must build with its bundled emu2, without a clone.
     GIT_ALLOW_PROTOCOL='' make -C "../$top" -j2 all check dev hdd
