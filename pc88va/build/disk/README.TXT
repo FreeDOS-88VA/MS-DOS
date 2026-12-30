@@ -11,6 +11,8 @@ Microsoft および NEC のサポート対象外です。LICENSE.TXT、DOS4LIC.TXT を参照。
   PRN / AUX、通信速度の設定 (SPEED)、ディスク複製 (DISKCOPY)
   EDIT ファイル名  PC-Engine の ROM エディタ (F10 で保存終了)
   KEDIT ファイル名  従来の EDIT (Ctrl-S で保存、Ctrl-Q で終了、F1 でヘルプ)
+  GWBASIC [ファイル名]  GW-BASIC (英数字テキスト版、GWLIC.TXT 参照)
+  F2 で RUN、SYSTEM で DOS に戻ります。グラフィックと音声は非対応です。
   VZ ファイル名  VZ Editor 1.60 (VZVA4.DOC、VZLIC.TXT 参照)
   F1 でメニュー、Esc S と Return で保存、Esc Q と Y で終了。
   NG ファイル名  Shift-JIS 対応エディタ Ng (ライセンスは NGLIC.TXT)

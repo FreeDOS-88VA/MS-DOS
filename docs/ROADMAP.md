@@ -535,7 +535,9 @@ No resident memory cost.
 
 [X0 inventory](X0-upstream.md) tracks tsupplis/msdos40-kernel at
 `ccdf9a81`. Keep the VA tree, BIOS, Japanese input and IFS/HOSTDRV.
-Exclude the upper and extended memory work, Windows support and GW-BASIC.
+Exclude the upper and extended memory work and Windows support.
+M15 adds a [text port of GW-BASIC](../vendor/gwbasic/README.md) with
+VA screen and keyboard drivers. The IBM PC drivers remain excluded.
 Check each port against its source revision and measure resident memory
 on the same VA configuration before and after the change.
 

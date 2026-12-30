@@ -52,6 +52,10 @@ Run [`EDIT NOTE.TXT`](docs/M11-edit.md) for the PC-Engine ROM editor.
 F10 saves and returns to DOS. The previous EDIT is now
 [`KEDIT NOTE.TXT`](docs/X5/edit.md), with Ctrl-S to save and Ctrl-Q to quit.
 
+Run [`GWBASIC`](vendor/gwbasic/README.md) for the PC-88VA text build of
+Microsoft GW-BASIC, or `GWBASIC DEMO.BAS` to run a program. F2 runs
+the current program and `SYSTEM` exits. Graphics and sound are unsupported.
+
 Run `BASIC` for the machine's N88 Japanese BASIC V3, or `BASIC /87`
 on a VA2 with an 8087. Keep the default `BIOSAREA=1340`. After `SYSTEM`
 returns to DOS, `CLS 3` clears both text and graphics. Plain `CLS` clears
@@ -114,6 +118,7 @@ notices are on the boot disk as `LICENSE.TXT` and `DOS4LIC.TXT`.
 [KEDIT](v4.0/src/CMD/EDIT/EDITLIC.TXT) derives from Salvatore Sanfilippo’s
 Kilo and tsupplis’s DOS port. Its BSD-2-Clause notice is on the disk as
 `EDITLIC.TXT`.
+[GW-BASIC](vendor/gwbasic/LICENSE) ships with its MIT notice as `GWLIC.TXT`.
 [VZ Editor](vendor/vz/LICENSE) ships with its BSD-3-Clause notice as `VZLIC.TXT`.
 [Ng](vendor/ng/LICENSE) has a separate BSD-style license. The disk
 includes its notice as `NGLIC.TXT`. See [JSTEVIE notices](vendor/jstevie/LICENSE)

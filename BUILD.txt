@@ -12,10 +12,12 @@ DOS tools and both outputs without rebuilding; `make check all` builds
 before checking, even with -j. A new build invalidates the previous disk
 outputs. `make clean` removes build/ and out/.
 
-The disk includes VA98.COM, VZ.COM, NG.COM, VI.EXE and LESS.EXE. All are built from source
-with the bundled DOS tools under emu2. No separate MS-C installation
-is required. For the Shift-JIS editors, see vendor/vz/README.md, vendor/ng/README.md
-and vendor/jstevie/README.md. See vendor/less/README.md for the pager.
+The disk includes VA98.COM, VZ.COM, NG.COM, VI.EXE, LESS.EXE and
+GWBASIC.EXE. See vendor/gwbasic/README.md for the text-mode interpreter.
+The bundled DOS tools build all of them from source under emu2.
+No separate MS-C installation is required. For the Shift-JIS editors,
+see vendor/vz/README.md, vendor/ng/README.md and vendor/jstevie/README.md.
+See vendor/less/README.md for the pager.
 
 Run make -j2 all check dev hdd to also build these files in out/:
   msdos4-va-dev.zip          Three 2HD images and instructions
