@@ -12,9 +12,10 @@ DOS tools and both outputs without rebuilding; `make check all` builds
 before checking, even with -j. A new build invalidates the previous disk
 outputs. `make clean` removes build/ and out/.
 
-The disk includes VA98.COM and NG.COM. Both are built from source
+The disk includes VA98.COM, NG.COM and VI.EXE. All three are built from source
 with the bundled DOS tools under emu2. No separate MS-C installation
-is required. See vendor/ng/README.md for the Shift-JIS editor.
+is required. For the Shift-JIS editors, see vendor/ng/README.md
+and vendor/jstevie/README.md.
 
 From the checkout, `make dist` creates out/msdos4-va-4-src.tar.xz. Set
 VERSION=N to change the archive version. To build the optional English

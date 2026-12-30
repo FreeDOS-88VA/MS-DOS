@@ -196,6 +196,21 @@ def expect(path):
     raise SystemExit('missing build output: ' + str(path))
 
 
+def build_vi(dos, root, tools, env):
+    """Build JSTEVIE's generic DOS port with the bundled Microsoft C 5.10."""
+    vi = root / 'VI'
+    shutil.copytree(root.parent / 'vendor/jstevie', vi)
+    objects = []
+    for source in sorted(vi.glob('*.C')):
+        dos.run(vi, tools / 'CL.EXE', '-c', '-AL', '-Os', '-Gs', '-DDOS', '-DSJIS',
+                source.name, env=env)
+        objects.append(source.stem + '.OBJ')
+    response = ' +\n'.join(objects) + '\nVI.EXE/NOE/NOI/ST:8192/F/PACKCODE\nNUL\nLLIBCE;\n'
+    (vi / 'VI.LNK').write_bytes(dos_text(response.encode('ascii')))
+    dos.run(vi, tools / 'LINK.EXE', '@VI.LNK', env=env)
+    return expect(vi / 'VI.EXE')
+
+
 def build_ng(dos, root, tools, env):
     """Build Ng with the bundled 8086 large-model compiler and runtime."""
     ng = root / 'NG'
@@ -291,7 +306,7 @@ def main():
     nmake('INC')
     nmake('DOS')
     nmake('BIOS', 'msbio.cl1', *(m.lower() + '.obj' for m in SYSINIT_OBJECTS))
-    built = {'NG.COM': build_ng(dos, root, tools, env)}
+    built = {'NG.COM': build_ng(dos, root, tools, env), 'VI.EXE': build_vi(dos, root, tools, env)}
     for name, (directory, product) in lock['programs'].items():
         nmake(directory)
         built[name] = expect(src / directory / product)
@@ -372,6 +387,7 @@ def main():
     text['LICENSE.TXT'] = dos_text((tree / 'LICENSE').read_bytes())
     text['DOS4LIC.TXT'] = dos_text((tree / 'v4.0/LICENSE').read_bytes())
     text['NGLIC.TXT'] = dos_text((tree / 'vendor/ng/LICENSE').read_bytes())
+    text['VILIC.TXT'] = dos_text((tree / 'vendor/jstevie/LICENSE').read_bytes())
     text['EDITLIC.TXT'] = dos_text((tree / 'v4.0/src/CMD/EDIT/EDITLIC.TXT').read_bytes())
     files = [('IO.SYS', iosys, 0x07), ('MSDOS.SYS', msdos_sys, 0x07),
              ('COMMAND.COM', command, 0x20)]
