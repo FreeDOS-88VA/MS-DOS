@@ -13,6 +13,12 @@ START:  CLD
         CALL    VA_CLS_TOKEN
         CMP     AL,13
         JNE     USAGE
+; With VRAM.COM active the graphics planes contain live DOS blocks.
+        MOV     AX,5641H
+        MOV     CL,0F2H
+        INT     0DCH
+        CMP     AX,5643H
+        JE      TEXTONLY
         CALL    VA_CLEAR_GRAPH
 TEXTONLY:
         MOV     SI,OFFSET SEQUENCE

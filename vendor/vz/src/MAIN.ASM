@@ -518,6 +518,21 @@ GDATA nm_confile,db,	<'console',0>
 
 init:
 	cld
+IFDEF VADOS4
+	; VZ accesses A000 directly. In extended mode it contains DOS data.
+	mov	ax,5641h
+	mov	cl,0f2h
+	int	0dch
+	cmp	ax,5643h
+	jne	vram_ok
+	mov	dx,offset cgroup:vram_msg
+	mov	ah,9
+	int	21h
+	mov	ax,4c01h
+	int	21h
+vram_msg db 'VZ needs a reboot without VRAM.COM.',13,10,'$'
+vram_ok:
+ENDIF
 	mov	dx,offset cgroup:mg_title
 	call	cputmg
 	mov	ax,cs

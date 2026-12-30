@@ -425,6 +425,11 @@ IFDEF PC88VA
 	or	ax,es:[083h*4+2]
 	jz	va_cls_done
 	cld
+	mov	ax,5641h
+	mov	cl,0f2h
+	int	0dch
+	cmp	ax,5643h
+	je	va_cls_redirect	; DOS copies from transient GVRAM before mapping text.
 	mov	si,81h		; cmd_copy supplies a CR-terminated tail.
 	call	VA_CLS_TOKEN
 	cmp	al,'3'

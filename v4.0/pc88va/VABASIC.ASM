@@ -8,6 +8,14 @@ CODE    SEGMENT WORD PUBLIC 'CODE'
         ASSUME  CS:CODE,DS:CODE
         ORG     100H
 START:  CLD
+        MOV     AX,5641H
+        MOV     CL,0F2H
+        INT     0DCH
+        CMP     AX,5643H
+        JNE     AREAOK
+        MOV     DX,OFFSET VRAMMSG
+        JMP     REPORT
+AREAOK:
 ; A reduced BIOSAREA can put live DOS buffers in the ROM workspace.
         MOV     AX,5641H
         MOV     CL,0F1H
@@ -207,6 +215,7 @@ OLD21   DD      0
 OLD87   DD      0
 PROGRAM DW      0
 PARAMS  DW      0,80H,0,5CH,0,6CH,0
+VRAMMSG DB 'BASIC needs a reboot without VRAM.COM.',13,10,'$'
 AREAMSG DB     'BASIC requires VA DOS with BIOSAREA=1340',13,10,'$'
 ERRORMSG DB     'Cannot start BASIC',13,10,'$'
         EVEN

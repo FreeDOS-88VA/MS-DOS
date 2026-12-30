@@ -89,6 +89,29 @@ moves back one character and **Ctrl+A** moves to the beginning.
 For the SASI boot menu, PC-Engine capture procedure, and current test limits,
 see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 
+### Experimental 896 KiB text mode
+
+With 640 KiB of main RAM, run `VRAM` at the DOS prompt or add one
+line to `CONFIG.SYS` and reboot. Use `INSTALL=VRAM.COM` on the system
+floppy or `INSTALL=C:\DOS\VRAM.COM` on the SASI disk. The default
+configuration leaves graphics memory alone. Use a disposable disk in
+vaeg for testing. Physical machines have not been verified.
+
+The memory test erases all graphics planes. DOS then owns A0000h
+through DFFFFh as an additional 256 KiB of conventional memory.
+The resident code and stack consume a small part of main RAM.
+Run `VRAM` again to report the active mode. Reboot without the
+`INSTALL` line to restore graphics.
+
+Both `CLS 3` and `CLS.COM 3` clear text only in this mode. ROM BASIC
+(including `/87`) and VZ refuse to start. GW-BASIC requires its code,
+data and stack in low RAM. Use DOS console programs only. Software
+that changes the memory map or writes video RAM directly can corrupt
+DOS memory. Do not use graphics utilities or install this extension
+while a graphics or direct video TSR is resident.
+
+### BIOS work area
+
 `CONFIG.SYS` can set `BIOSAREA=` to a hexadecimal segment from `1000` to
 `1340`. The default (`1340`, `DEFAULT`, or `NEC`) preserves the ROM's
 whole work area. Lower values let DOS use the RAM from that segment up
