@@ -281,6 +281,10 @@ EndProc STATCHK
 ; handler wishes to continue, it must leave all registers unchanged and RET
 ; (not IRET) with carry CLEAR.	If carry is SET then an terminate system call
 ; is simulated.
+IFDEF PC88VA
+	; Ctrl-Break can bypass the cooked write loop from a busy device.
+	invoke	VA_CON_END
+ENDIF
 	TEST	[DOS34_FLAG],CTRL_BREAK_FLAG  ;AN002; from RAWOUT
 	JNZ	around_deadlock 	      ;AN002;
 	MOV	AL,3			; Display "^C"
