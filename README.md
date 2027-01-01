@@ -103,7 +103,10 @@ vaeg for testing. Physical machines have not been verified.
 The memory test erases all graphics planes. DOS then owns A0000h
 through DFFFFh as an additional 256 KiB of conventional memory.
 The resident code and stack consume a small part of main RAM.
-Run `VRAM` again to report the active mode. Reboot without the
+In this mode DOS writes ordinary CON text and its attributes directly
+to TVRAM. DOS keeps track of the cursor during a write and synchronizes
+it before returning or calling the ROM for operations such as scrolling
+and Shift-JIS pairs. Run `VRAM` again to report the active mode. Reboot without the
 `INSTALL` line to restore graphics.
 
 Both `CLS 3` and `CLS.COM 3` clear text only in this mode. ROM BASIC

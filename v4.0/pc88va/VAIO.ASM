@@ -392,6 +392,15 @@ KEYSTS_Func DB  1
 CHAR    DB      0               ;Cached ordinary character, or 0.
 KEYNEXT DW      0               ;Offset of next string byte, or 0.
 OUTBUF  DB      0,0             ;NUL-terminated output string.
+; Direct text state is valid only within one CON write. ROM clients can
+; change the console between DOS calls without going through VAIO.
+VADBATCH DB     0               ;One cooked DOS transfer may span requests.
+VADVALID DB     0
+VADDIRTY DB     0
+VADMAPPED DB    0
+VADPOS  DW      0               ;Column in high byte, row in low byte.
+VADATTR DW      0
+VADBASE DW      0               ;TVRAM offset of column zero.
 ESCOCTETS EQU   96             ;Hard bound, including discarded parameters.
 ESCSTATE DB     0              ;0=idle, 1=ESC, 2=CSI, 3/4=direct, 5=ESC ).
 ESCBUDGET DB    0              ;Byte budget left in the current CSI.
@@ -479,7 +488,12 @@ KINORMAL:
         CMP     AX,5641H
         JNE     KINOP
         JMP     VAEDROWS
-KIKEY:  CMP     CL,0CH
+KIKEY:  CMP     CL,0F4H
+        JNE     KIKEYTAB
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     VADGROUP
+KIKEYTAB:CMP    CL,0CH
         JE      KIENTER
         CMP     CL,0DH
         JE      KIENTER
@@ -1240,12 +1254,26 @@ CON_FLPR:
 CON_WRIT:
         JCXZ    CON_WRI9
         MOV     SI,DI
+        CMP     [VRAMON],0
+        JNE     CON_DIRECT
 CON_WRI1:
         MOV     AL,ES:[SI]
         INC     SI
         CALL    OUTCHR
         LOOP    CON_WRI1
 CON_WRI9:
+        JMP     EXIT
+
+CON_DIRECT:
+CON_DNEXT:
+        MOV     AL,ES:[SI]      ;Read caller bytes before TVRAM is selected.
+        INC     SI
+        CALL    VADCHAR
+        LOOP    CON_DNEXT
+        CMP     [VADBATCH],0
+        JNE     CON_DDONE
+        CALL    VADFLUSH
+CON_DDONE:
         JMP     EXIT
 
 ; CON owns the NEC parser. Do not put incomplete escapes into the ROM's
@@ -1400,21 +1428,6 @@ OUTGLINE:
         JMP     SHORT OUTGEND
 OUTSPACE:
         MOV     [OUTWRAP],0
-        CMP     [VRAMON],0
-        JE      OUTEDGECHK
-        ; DX is the current position. Keep ROM wrap, Shift-JIS and
-        ; control processing for the edge and non-printable cases.
-        POP     BX
-        PUSH    BX
-        CMP     BX,0220H
-        JB      OUTEDGECHK
-        CMP     BX,027EH
-        JA      OUTEDGECHK
-        CALL    VAPUTC
-        JC      OUTEDGECHK
-        POP     AX
-        JMP     OUTOK
-OUTEDGECHK:
         CMP     DH,78
         JNE     OUTGEND
         OR      AH,AH
@@ -1445,22 +1458,100 @@ OUTREGS:POP     ES
         POP     AX
 OUTCH9: RET
 
-; INT 21h CON output with GVRAM allocated to DOS. The caller has
-; already fetched the byte, possibly from the bank about to disappear.
-; Getadr follows hardware scrolling. Never touch the stack under bank 1.
-VAPUTC: PUSH    AX
+; DOS owns coordinates and attributes until the write ends or a byte
+; needs ROM semantics. Read actual ROM state at each handoff because
+; a foreground client can reposition or recolor the cursor via INT 83h.
+VADCHAR:
+        CMP     [ESCSTATE],0
+        JNE     VADSPECIAL
+        CMP     [OUTLEAD],0
+        JNE     VADSPECIAL
+        CMP     [FEPDRAWN],0
+        JNE     VADSPECIAL
+        CMP     AL,0DH
+        JE      VADTRY
+        CMP     AL,20H
+        JB      VADSPECIAL
+        CMP     AL,7EH
+        JA      VADSPECIAL
+VADTRY: PUSH    AX
+        PUSH    BX
+        PUSH    CX
         PUSH    DX
-        MOV     SI,BX
-        MOV     AX,1A01H
+        PUSH    SI
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        MOV     BP,AX
+        CALL    VADPUT
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+        POP     AX
+        JC      VADSPECIAL
+        RET
+VADSPECIAL:
+        CALL    VADFLUSH
+        JMP     OUTCHR
+
+VADPUT: CMP     [VADVALID],0
+        JNE     VADREADY
+        PUSH    BP
+        MOV     AH,26H         ;Askloc, including preceding ROM output.
         INT     83H
-        JC      VAPFAIL
-        MOV     DI,CX
+        POP     BP
+        MOV     [VADPOS],DX
+        PUSH    BP
         MOV     AX,2700H
         XOR     DX,DX
         INT     83H
-        MOV     CX,DX
-        MOV     BX,SI
-        XOR     BH,BH
+        POP     BP
+        MOV     [VADATTR],DX
+        MOV     [VADMAPPED],0
+        MOV     [VADDIRTY],0
+        MOV     [VADVALID],1
+VADREADY:
+        MOV     AX,BP
+        MOV     DX,[VADPOS]
+        CMP     AL,0DH
+        JNE     VADPRINT
+        MOV     [OUTWRAP],0
+        MOV     BYTE PTR [VADPOS+1],0
+        JMP     VADMOVED
+VADPRINT:
+        ; A full row leaves the physical cursor in column 80.
+        ; OUTCHR does the deferred wrap before the next glyph.
+        CMP     DH,79
+        JA      VADREJECT
+        CMP     [OUTWRAP],0
+        JNE     VADREJECT
+        CMP     [VADMAPPED],0
+        JNE     VADCELL
+        ; A ROM scroll can rotate the framebuffer. Resolve the row
+        ; once for the run so the physical address follows the rotation.
+        XOR     DH,DH
+        PUSH    BP
+        MOV     AX,1A01H
+        INT     83H
+        POP     BP
+        JC      VADREJECT
+        CMP     CX,7F60H
+        JA      VADREJECT
+        MOV     [VADBASE],CX
+        MOV     [VADMAPPED],1
+VADCELL: XOR     BX,BX
+        MOV     BL,BYTE PTR [VADPOS+1]
+        SHL     BX,1
+        ADD     BX,[VADBASE]
+        MOV     CX,[VADATTR]
+        MOV     DI,BP
+        AND     DI,00FFH
         MOV     AX,0A000H
         MOV     ES,AX
         MOV     DX,153H
@@ -1471,27 +1562,85 @@ VAPUTC: PUSH    AX
         AND     AL,0F0H
         OR      AL,1
         OUT     DX,AL
-        CMP     BYTE PTR ES:[DI+1],0
-        JNE     VAPPAIR         ; ROM cleans up an existing kanji pair.
-        MOV     ES:[DI],BX
-        MOV     ES:[DI+8000H],CX
+        CMP     BYTE PTR ES:[BX+1],0
+        JNE     VADPAIR
+        MOV     ES:[BX],DI
+        MOV     ES:[BX+8000H],CX
         MOV     AL,AH
         OUT     DX,AL
         POPF
-        POP     DX
-        INC     DH
-        MOV     AH,08H
-        INT     83H
-        POP     AX
-        CLC
-        RET
-VAPPAIR:MOV     AL,AH
+        CMP     BYTE PTR [VADPOS+1],79
+        JE      VADFULL
+        INC     BYTE PTR [VADPOS+1]
+        JMP     SHORT VADMOVED
+VADFULL:MOV     [OUTWRAP],1
+        JMP     SHORT VADMOVED
+VADPAIR:MOV     AL,AH
         OUT     DX,AL
         POPF
-VAPFAIL:POP     DX
-        POP     AX
+VADREJECT:
         STC
         RET
+VADMOVED:
+        MOV     [VADDIRTY],1
+        CLC
+        RET
+
+; INT DCh AX=5641h CL=F4h, BL=0 finish or 1 begin.
+; Reply AX=5645h and BL=previous mode. DOS finishes before Ctrl-C/Break
+; checks that can leave the write loop, and resumes only if they return.
+VADGROUP:
+        XOR     BH,BH
+        CMP     CS:[VRAMON],0
+        JE      VADGOFF
+        CMP     BL,1
+        JA      VADGQUERY
+        XCHG    BL,CS:[VADBATCH]
+        CMP     CS:[VADBATCH],0
+        JNE     VADGACK
+        PUSH    DS
+        PUSH    CS
+        POP     DS
+        CALL    VADFLUSH
+        POP     DS
+        JMP     SHORT VADGACK
+VADGOFF:XOR     BL,BL
+        JMP     SHORT VADGACK
+VADGQUERY:
+        MOV     BL,CS:[VADBATCH]
+VADGACK:MOV     AX,5645H
+        IRET
+
+; Commit the DOS cursor once at the ROM boundary. This also updates
+; the ROM's cursor sprite and Askloc state for INT 83h clients.
+VADFLUSH:
+        CMP     [VADVALID],0
+        JE      VADFDONE
+        MOV     [VADVALID],0
+        CMP     [VADDIRTY],0
+        JE      VADFDONE
+        PUSH    AX
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        MOV     DX,[VADPOS]
+        MOV     AH,08H
+        INT     83H
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+        POP     AX
+VADFDONE:RET
 
 ; Write at BX (row in BL), then return there. Only bottom-row edge
 ; writes need VSCL suppressed. Spltscn resets cursor and current attr;

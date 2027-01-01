@@ -6,8 +6,11 @@ from command_test import ROOT, disk, inspect_disk, path, scratch_dir, system_fil
 from keyboard_test import Keyboard
 
 
-def run(image, out, model):
-    sector, files = system_files(image, ['JFP.COM', 'VA98.COM', 'NG.COM', 'NGLIC.TXT'])
+def run(image, out, model, vram=False):
+    names = ['JFP.COM', 'VA98.COM', 'NG.COM', 'NGLIC.TXT']
+    if vram:
+        names.append('VRAM.COM')
+    sector, files = system_files(image, names)
     programs = {name: data for name, data, _ in files}
     if not programs['VA98.COM'] or not programs['NG.COM'].startswith(b'MZ'):
         raise SystemExit('Missing VA98 or invalid large-model NG.COM')
@@ -16,9 +19,11 @@ def run(image, out, model):
         raise SystemExit('NGLIC.TXT differs from the Ng license')
 
     files.append(('TEST.TXT', '本文\r\n'.encode('cp932'), 32))
-    commands = ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END', 'VA98 /R',
-                'IF ERRORLEVEL 1 GOTO END', 'NG TEST.TXT',
-                'IF ERRORLEVEL 1 GOTO END', 'ECHO NG-END', ':END']
+    commands = ['VRAM', 'IF ERRORLEVEL 1 GOTO END'] if vram else []
+    commands += ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END']
+    if not vram:
+        commands += ['VA98 /R', 'IF ERRORLEVEL 1 GOTO END']
+    commands += ['NG TEST.TXT', 'IF ERRORLEVEL 1 GOTO END', 'ECHO NG-END', ':END']
     keys = Keyboard(1350)
     keys.keys('A', 'B', 'ZENKAKU', *'NIHONGO', 'SPACE', delay=30)
     keys.shot('candidate')
@@ -59,7 +64,7 @@ def run(image, out, model):
     actual, _ = inspect_disk(out / 'boot.d88')
     if actual.get(path('TEST.TXT')) != (expected + '\r\n').encode('cp932'):
         raise SystemExit(f'{out}: wrong Shift-JIS bytes or line ending')
-    print('PASS', model, 'Ng license, VA98, JFP conversion, Shift-JIS save and exit')
+    print('PASS', model, 'VRAM' if vram else 'VA98', 'Ng 25 rows, JFP, Shift-JIS save and shell')
 
 
 if __name__ == '__main__':
@@ -67,5 +72,6 @@ if __name__ == '__main__':
     parser.add_argument('image', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('model', choices=['va', 'va2'])
+    parser.add_argument('--vram', action='store_true')
     args = parser.parse_args()
-    run(args.image, scratch_dir(args.output) / 'ng', args.model)
+    run(args.image, scratch_dir(args.output) / 'ng', args.model, args.vram)
