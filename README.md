@@ -114,11 +114,11 @@ already initialized project FEP can still use the ROM dictionary. Run
 line to restore graphics.
 
 Both `CLS 3` and `CLS.COM 3` clear text only in this mode. ROM BASIC
-(including `/87`) and VZ refuse to start. GW-BASIC still has direct ROM
-text calls and is not qualified for native mode. Use DOS console programs
-only. Software
-that changes the memory map or writes video RAM directly can corrupt
-DOS memory. Do not use graphics utilities or install this extension
+(including `/87`) and VZ refuse to start. Bundled GW-BASIC supports native
+text mode in 80×25 and 80×20 with DOS key labels enabled. It borrows the
+key row while running and returns it to DOS for `SHELL` and `SYSTEM`.
+Redirected sessions do not take over the console. Other software that
+changes the memory map or writes video RAM directly can corrupt DOS memory. Do not use graphics utilities or install this extension
 while a graphics or direct video TSR is resident.
 
 ### BIOS work area

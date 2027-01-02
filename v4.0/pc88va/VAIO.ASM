@@ -255,6 +255,17 @@ ENTRY:  MOV     CS:[SAVESP],SP
         PUSH    ES
         PUSH    BX
 
+        ; Restore abandoned cursor state even on a CON poll with hidden labels.
+        CMP     SI,OFFSET CONTBL
+        JNE     REQREADY
+        CMP     CS:[NdCursorPending],0
+        JE      REQREADY
+        CMP     CS:[NdOwner],0
+        JNE     REQREADY
+        PUSH    SI
+        CALL    NdRestoreCursor
+        POP     SI
+REQREADY:
         LDS     BX,CS:[PTRSAV]
         MOV     AL,[BX.UNIT]
         MOV     AH,[BX.MEDIA]
@@ -516,10 +527,21 @@ KINATCUR:CMP    CL,0F6H
         JNE     KINOP
         JMP     VDACURSOR
 KINATOUT:CMP    CL,0F7H
-        JNE     KIPUBLIC
+        JNE     KINATCLIENT
         CMP     AX,5641H
         JNE     KINOP
         JMP     VDASTATUS
+KINATCLIENT:
+        CMP     CL,0F8H
+        JNE     KINATEXIT
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     NdClient
+KINATEXIT:CMP   CL,0F9H
+        JNE     KIPUBLIC
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     NdProcessExit
 KIPUBLIC:CMP    CL,0CH
         JE      KIENTER
         CMP     CL,0DH
@@ -699,6 +721,10 @@ JFPINT: PUSH    CX
         PUSH    ES
         PUSH    CS
         POP     DS
+        CMP     [NdOwner],0     ;No FEP attach/detach while the row is leased.
+        JE      JFPNOTBUSY
+        JMP     JFPACK
+JFPNOTBUSY:
         CMP     BX,1
         JNE     JFPTEST2
         JMP     JFPRESV
@@ -874,7 +900,9 @@ JFPREFRESH:
         CALL    JFPIDLE
         JE      JFPRIDLE
         RET
-JFPRIDLE:MOV    AH,0BH          ;PrmSfts: left/right Shift in bits 0/1.
+JFPRIDLE:CMP    CS:[NdOwner],0  ;The native text client owns the system row.
+        JNE     JFPRBUSY
+        MOV     AH,0BH          ;PrmSfts: left/right Shift in bits 0/1.
         INT     82H
         AND     AL,3
         CMP     AL,CS:[JFPSHIFT]
@@ -883,7 +911,7 @@ JFPRIDLE:MOV    AH,0BH          ;PrmSfts: left/right Shift in bits 0/1.
         MOV     CS:[JFPDIRTY],1
 JFPRSAME:CMP    CS:[JFPDIRTY],0
         JNE     JFPRPAINT
-        RET
+JFPRBUSY:RET
 JFPRPAINT:MOV   CS:[JFPDIRTY],0
         MOV     SI,OFFSET CONKEYS
         OR      AL,AL
@@ -1118,6 +1146,8 @@ CISTAEMPTY:
         JMP     CISTAR
 CISTAG: MOV     AH,09H
         INT     82H
+        CMP     CS:[NdOwner],0  ;Do not start project composition over client labels.
+        JNE     CISTASCAN
         CMP     CS:[JFPMODE],3
         JNE     CISTASCAN
         CALL    FEPKEY
@@ -2398,6 +2428,8 @@ MAIN24  DB      00H,0,0,0,24,15H,07H,0  ;Mode 1, word wrap, auto-scroll.
 
 ; AL = requested label count (0 or 10). Caller saves all registers.
 LABELMODE:
+        CMP     [NdOwner],0
+        JNE     LABELRET
         CMP     [LABELON],-1
         JE      LABELRET
         CMP     [LABELON],AL
@@ -2532,6 +2564,8 @@ SPLITHGT:MOV    CS:[BP+4],AL
 ; >3h/l: install the new CRT geometry without reallocating either buffer.
 ; No change to label visibility, key tables, or the saved ESC position.
 ESCROWS:
+        CMP     [NdOwner],0
+        JNE     ROWSDONE
         CMP     [LABELON],-1
         JE      ROWSDONE
         ADD     AL,40           ;0 -> 20, 10 -> 25.

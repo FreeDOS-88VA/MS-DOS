@@ -981,6 +981,14 @@ ERFAO1:	JMP	DERFAO		;file already opened error
 ; Entry - none
 ; Exit  - All registers preserved
 ;
+DSEG	SEGMENT PUBLIC 'DATASG'
+        EXTRN  LayoutClosing:BYTE
+        PUBLIC FatalCloseSP
+FatalCloseSP DW 0
+DSEG	ENDS
+        PUBLIC FatalCloseAll,FatalCloseRetry
+FatalCloseAll:
+        MOV    BYTE PTR NLONLY,0 ;Fatal exit must also close file #0.
 	PUBLIC	CLSALL
 CLSALL:	PUSH	AX
 	PUSH	SI
@@ -989,12 +997,48 @@ CLSAL1:	CMP	SI,WORD PTR STKLOW
 	JZ	CLSALX		;Branch if finished
 	PUSH	WORD PTR F_NEXT[SI]	;save pointer to next entry in chain
 	MOV	AL,BYTE PTR F_NUM[SI]	;[AL]=file number
+        CMP     LayoutClosing,0
+        JNE     FatalCloseOne
 	CALL	CLSFIL		;Close file [AL]
+CLSALNext:
 	POP	SI		;SI points to next FDB in chain
 	JMP	SHORT CLSAL1	;Keep looping till all files closed
 CLSALX:	POP	SI
 	POP	AX
-	RET	
+	RET
+
+; ERROR may leave CLSFIL at any depth. Unwind only this close, then
+; resume with the saved next FDB. DOS closes the failed file's handle
+; on exit; do not retry its BASIC buffer or enter interactive cleanup.
+FatalCloseOne:
+        PUSHF
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        MOV     FatalCloseSP,SP
+        CALL    CLSFIL
+        JMP     SHORT FatalCloseDone
+FatalCloseRetry:
+        MOV     SP,FatalCloseSP
+        MOV     WORD PTR FREFDB,0
+        CMP     LayoutClosing,8D ;Keep the insufficient-memory exit status.
+        JE      FatalCloseDone
+        MOV     LayoutClosing,2  ;Remember a close failure for the diagnostic.
+FatalCloseDone:
+        MOV     FatalCloseSP,0
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     DX
+        POP     CX
+        POP     BX
+        POPF
+        JMP     SHORT CLSALNext
 
 ;CLSFIL - close file [AL]
 ; Exit  - Flags, AX, SI used, all other registers are preserved

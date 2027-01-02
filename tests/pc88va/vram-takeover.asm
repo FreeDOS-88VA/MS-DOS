@@ -22,6 +22,14 @@ start:  cld
         je screen_test
         cmp al,'T'
         je mode_test
+        cmp al,'D'
+        je scroll_test
+        cmp al,'H'
+        je hide_keys
+        cmp al,'L'
+        je abandon_keys
+        cmp al,'X'
+        je wrong_int20
         cmp al,'R'
         je rollback_test
         cmp al,'C'
@@ -169,11 +177,137 @@ screen_test:
         jne fail
         cmp dx,0604h           ;Position after the delete, reverse index, and text.
         jne fail
-        jmp short success
+        jmp success
 mode_test:
         mov dx,mode20
         mov cx,mode20_end-mode20
         call write
+        jmp success
+scroll_test:
+        mov bp,35
+.line:  mov dx,row
+        mov cx,row_end-row
+        call write
+        dec bp
+        jnz .line
+        jmp success
+hide_keys:
+        mov dx,setup
+        mov cx,setup_end-setup
+        call write
+        jmp success
+abandon_keys:
+        mov ah,62h
+        int 21h
+        mov dx,bx
+        inc dx                  ; In-range, but not the current PSP.
+        xor bx,bx
+        mov cx,12f8h
+        call lease
+        cmp ax,5641h
+        jne fail
+        or bx,bx
+        jnz fail
+        cmp cx,12f8h
+        jne fail
+        mov ax,ds
+        inc ax
+        cmp dx,ax
+        jne fail
+        dec dx
+        call lease
+        cmp ax,564ah
+        jne fail
+        mov [lease_row],bx
+        mov [lease_pos],dx
+
+        ; Give a real child enough memory to try a misdirected INT 20h
+        ; (its caller CS is our PSP) and then exit normally.
+        mov sp,800h
+        push ds
+        pop es
+        mov bx,80h
+        mov ah,4ah
+        int 21h
+        jc fail
+        mov [exec_tail+2],ds
+        mov [exec_fcb1+2],ds
+        mov [exec_fcb2+2],ds
+        mov dx,self
+        mov bx,exec_block
+        mov ax,4b00h
+        int 21h
+        jc fail
+        mov ah,4dh
+        int 21h
+        or ax,ax
+        jnz fail
+
+        mov bx,2                ; Verify we still own the row and hide the cursor.
+        mov dx,[lease_pos]
+        call lease
+        cmp ax,564ah
+        jne fail
+        mov bx,[lease_row]
+        pushf
+        cli
+        mov dx,153h
+        in al,dx
+        mov ah,al
+        and al,0e0h
+        or al,1
+        out dx,al
+        mov cx,0a000h
+        mov es,cx
+        mov word [es:bx],'!'
+        test word [es:7ef8h],0200h
+        mov al,ah
+        out dx,al
+        jnz .visible
+        popf
+        mov ax,4c2ah           ; Deliberately leave the lease outstanding.
+        int 21h
+.visible:
+        popf
+        jmp short fail
+
+; Child: old-style terminate via the owner's PSP:0, with an INT 22h
+; continuation back here. DOS must not treat this as the owner's exit.
+wrong_int20:
+        mov es,[16h]
+        mov ax,es:[0ah]
+        mov [old_exit],ax
+        mov ax,es:[0ch]
+        mov [old_exit+2],ax
+        mov word es:[0ah],.returned
+        mov es:[0ch],cs
+        mov [parent+2],es
+        jmp far [parent]
+.returned:
+        push cs
+        pop ds
+        mov es,[16h]
+        mov ax,[old_exit]
+        mov es:[0ah],ax
+        mov ax,[old_exit+2]
+        mov es:[0ch],ax
+        jmp short success
+
+lease:  mov ax,5641h
+        mov cl,0f8h
+        int 0dch
+        ret
+lease_row dw 0
+lease_pos dw 0
+old_exit dd 0
+parent  dw 0,0
+self    db 'A:\TAKEOVER.COM',0
+exec_block dw 0
+exec_tail dw child_tail,0
+exec_fcb1 dw 5ch,0
+exec_fcb2 dw 6ch,0
+child_tail db 2,' X',13
+
 success:
         mov ax,4c00h
         int 21h

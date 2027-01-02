@@ -5,19 +5,7 @@ from struct import unpack_from
 
 from command_test import boot, disk, scratch_dir, system_files
 from keyboard_test import Keyboard
-from vram_takeover import probe, verify_trace
-
-
-def inspect(path):
-    raw = path.read_bytes()
-    header = 44 + unpack_from('<I', raw, 12)[0]
-    table, attr, raster, cursor, sprite = unpack_from('<5I', raw, header - 28)
-    if (table, attr, cursor, sprite) != (0x7f00, 0x8000, 31, 0x7e00):
-        raise ValueError(f'{path}: not the native display')
-    mem = raw[header:]
-    rsa, _, height = unpack_from('<3H', mem, table + 0x10)
-    label, _, label_height = unpack_from('<3H', mem, table + 0x30)
-    return mem, rsa, height, raster, label, label_height
+from vram_takeover import inspect, probe, verify_trace
 
 
 def cursor_visible(path):
