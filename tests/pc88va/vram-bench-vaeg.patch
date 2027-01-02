@@ -1,0 +1,31 @@
+--- a/io/memctrlva.c
++++ b/io/memctrlva.c
+@@ -220,12 +220,16 @@
+ }
+ 
+ static void IOOUTCALL memctrlva_o153(UINT port, REG8 dat) {
++	const UINT8 previous_bank = memoryva.sysm_bank;
+ 	if ((dat & 0x0f) == 0x0f)
+ 		TRACEOUT(("memctrlva: out %x %x %.4x:%.4x", port, dat, CPU_CS, CPU_IP));
+ 	memoryva.sysm_bank = dat & 0x0f;
+ 	memoryva_88_mode = (dat & 0x40) ? 0 : 1;
+ 	cmt_mode_changed();
+-	fdc_trace_text("banktrace port=%03x val=%02x sysm_bank=%02x", port, dat, memoryva.sysm_bank);
++	fdc_trace_text("banktrace port=%03x val=%02x sysm_bank=%02x old=%02x tick=%u hz=%u",
++	               port, dat, memoryva.sysm_bank, previous_bank,
++	               (UINT32)CPU_CLOCK + (UINT32)CPU_BASECLOCK - (UINT32)CPU_REMCLOCK,
++	               pccore.realclock);
+ 	if ((dat ^ gactrlva.gmsp) & 0x10) {
+ 		// Reset access state when GMSP changes between multi- and single-plane modes.
+ 		gactrlva_reset();
+--- a/cpu/upd9002/upd9002_mn.c
++++ b/cpu/upd9002/upd9002_mn.c
+@@ -2339,6 +2339,8 @@
+ 
+ 	UPD9002_WORKCLOCK(3);
+ 	GET_PCBYTE(vect)
++	if (vect == 0x83)
++		fdc_trace_text("conbench int83 ah=%02x", UPD9002_AH);
+ 	INT_NUM(vect, UPD9002_IP);
+ }
+ 
