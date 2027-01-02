@@ -392,8 +392,7 @@ KEYSTS_Func DB  1
 CHAR    DB      0               ;Cached ordinary character, or 0.
 KEYNEXT DW      0               ;Offset of next string byte, or 0.
 OUTBUF  DB      0,0             ;NUL-terminated output string.
-; Direct text state is valid only within one CON write group. ROM clients can
-; change the console between DOS calls without going through VAIO.
+; Cache native text state only within a CON write group.
 VADBATCH DB     0               ;One cooked DOS transfer may span requests.
 VADVALID DB     0
 VADDIRTY DB     0
@@ -473,18 +472,27 @@ CONEDIT LABEL   BYTE
 ; NEC INT DCh programmable keys, DS:DX = buffer. AX and flags unchanged.
 ; AX=0 is the compact table; FFh uses PC-98 ordering, including slots
 ; for keys not wired up on VA (zero on read, ignored on write).
-; VRAM.COM checks this ABI before extending DOS. DL is not a drive:
-; DX:BX points at the resident flag. AX=5642h idle, 5643h active.
+; Private AX=5641h services: F2h returns AX=5646h if eligible for
+; takeover, 5643h if active, or AX unchanged if ineligible. Old
+; VRAM.COM requires 5642h and cannot activate this console.
+; F5h activates with BL=original map byte (bank 1), current map bank 4.
+; AX=5647h on success; otherwise no flag, and VRAM.COM restores the map.
+; F6h returns AX=5648h and DX=main col:row when active, else AX unchanged.
+; F7h emits up to 80 CON bytes (DS:SI, BX length) without entering DOS;
+; AX=5649h on success. All services preserve unlisted registers.
 VRAMON  DB      0
 KEYINT  PROC    FAR
         CMP     CL,0F2H
         JNE     KINORMAL
         CMP     AX,5641H
-        JNE     KINOP
-        MOV     AX,5642H
-        OR      AL,CS:[VRAMON]
-        MOV     DX,CS
-        MOV     BX,OFFSET VRAMON
+        JNE     KIF2RET
+        CMP     CS:[VRAMON],0
+        JNE     KIACTIVE
+        CALL    VDAELIGIBLE
+        JC      KIF2RET
+        MOV     AX,5646H
+KIF2RET:IRET
+KIACTIVE:MOV    AX,5643H
         IRET
 KINORMAL:
         CMP     CL,0F3H
@@ -497,7 +505,22 @@ KIKEY:  CMP     CL,0F4H
         CMP     AX,5641H
         JNE     KINOP
         JMP     VADGROUP
-KIKEYTAB:CMP    CL,0CH
+KIKEYTAB:CMP    CL,0F5H
+        JNE     KINATCUR
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     VDATAKE
+KINATCUR:CMP    CL,0F6H
+        JNE     KINATOUT
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     VDACURSOR
+KINATOUT:CMP    CL,0F7H
+        JNE     KIPUBLIC
+        CMP     AX,5641H
+        JNE     KINOP
+        JMP     VDASTATUS
+KIPUBLIC:CMP    CL,0CH
         JE      KIENTER
         CMP     CL,0DH
         JE      KIENTER
@@ -625,6 +648,8 @@ KIWCOPY:MOV     AL,ES:[DI]
         INC     DI
         CMP     [LABELON],-1
         JE      KIWBCK
+        CMP     [VRAMON],0      ;Native label painter uses CONKEYS directly.
+        JNE     KIWBCK
         ; ES:DX = new ROM definition; CL = ROM soft-key number.
         ; DefSft is display-only (ROM expansion remains off).
         PUSH    BX
@@ -720,9 +745,9 @@ JFPOFF: MOV     [JFPMODE],0
         MOV     [JFPSEEN],1
         CALL    JFPCLEAR
         MOV     AX,2F00H        ;Back to the ROM's plain-mode label renderer.
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,2F0AH
-        INT     83H
+        CALL    VDISPLAY
         MOV     AL,[JFPLABEL]
         MOV     AH,2FH
         CALL    LABELMODE
@@ -733,12 +758,16 @@ JFPOFF: MOV     [JFPMODE],0
         JMP     SHORT JFPACK
 JFPRESV:CMP     [JFPMODE],0
         JNE     JFPACK
+        CMP     [VRAMON],0      ;ResJFP is not headless during initialization.
+        JNE     JFPACK
         CALL    JFPROW
         CMP     [LABELON],10
         JNE     JFPACK
         MOV     [JFPMODE],2
         JMP     SHORT JFPACK
 JFPCOMMIT:
+        CMP     [VRAMON],0
+        JNE     JFPACK
         CMP     [JFPMODE],2
         JNE     JFPACK
         MOV     AH,0EH          ;KyBook: reject an uninitialized main path.
@@ -853,13 +882,19 @@ JFPRIDLE:MOV    AH,0BH          ;PrmSfts: left/right Shift in bits 0/1.
         MOV     CS:[JFPSHIFT],AL
         MOV     CS:[JFPDIRTY],1
 JFPRSAME:CMP    CS:[JFPDIRTY],0
-        JE      JFPRRET
-        MOV     CS:[JFPDIRTY],0
+        JNE     JFPRPAINT
+        RET
+JFPRPAINT:MOV   CS:[JFPDIRTY],0
         MOV     SI,OFFSET CONKEYS
         OR      AL,AL
         JZ      JFPRMAP
         ADD     SI,10*16
 JFPRMAP:PUSH    BP
+        MOV     DI,SYSTEXT
+        CMP     CS:[VRAMON],0
+        JE      JFPRBASE
+        MOV     DI,VNT_LABEL
+JFPRBASE:MOV    BX,DI
         MOV     AX,0A000H
         MOV     ES,AX
         PUSHF
@@ -871,19 +906,18 @@ JFPRMAP:PUSH    BP
         AND     AH,0F0H
         OR      AH,1            ;SMBC=1 maps TVRAM.
         OUT     DX,AX
-        MOV     DI,SYSTEXT
         MOV     CX,80
         MOV     AX,20H
         REP     STOSW
-        MOV     DI,SYSTEXT+8000H
+        LEA     DI,[BX+8000H]
         MOV     CX,80
         MOV     AX,70H
         REP     STOSW
         CMP     CS:[OUTGRAPH],0
         JE      JFPRFIELDS
-        MOV     WORD PTR ES:[SYSTEXT+2],'g'
+        MOV     WORD PTR ES:[BX+2],'g'
 JFPRFIELDS:
-        MOV     DI,SYSTEXT+8
+        LEA     DI,[BX+8]
         MOV     BX,10
 JFPBOX: MOV     CX,6
         XOR     AH,AH
@@ -1401,13 +1435,13 @@ OUTNORMAL:
         CALL    OUTWRITE
         JMP     OUTOK
 OUTLF:  MOV     AH,0DH         ;Index scrolls even with ROM auto-scroll off.
-        INT     83H
+        CALL    VDISPLAY
         JMP     OUTOK
 OUTGLYPH:
         PUSH    AX
         PUSH    DX
         MOV     AH,26H         ;Askloc; actual position, including ROM callers.
-        INT     83H
+        CALL    VDISPLAY
         POP     AX             ;Original DX (glyph/pair argument).
         CMP     DH,79
         JNE     OUTSPACE
@@ -1445,7 +1479,7 @@ OUTEDGE:MOV     [OUTWRAP],1
         CALL    OUTAT
         MOV     DH,79
         MOV     AH,08H         ;A pair began at 79 but leaves the cursor at 80.
-        INT     83H
+        CALL    VDISPLAY
         JMP     SHORT OUTOK
 OUTGEND:MOV     DX,AX
         POP     AX
@@ -1462,9 +1496,8 @@ OUTREGS:POP     ES
         POP     AX
 OUTCH9: RET
 
-; DOS owns coordinates and attributes until the write ends or a byte
-; needs ROM semantics. Read actual ROM state at each handoff because
-; a foreground client can reposition or recolor the cursor via INT 83h.
+; Batch single cells until the write ends or a byte needs the parser.
+; Resolve coordinates, attribute and RSA address from native state.
 VADCHAR:
         CMP     [ESCSTATE],0
         JNE     VADSPECIAL
@@ -1526,13 +1559,13 @@ VADPUT: CMP     [VADVALID],0
         JNE     VADREADY
         PUSH    BP
         MOV     AH,26H         ;Askloc, including preceding ROM output.
-        INT     83H
+        CALL    VDISPLAY
         POP     BP
         MOV     [VADPOS],DX
         PUSH    BP
         MOV     AX,2700H
         XOR     DX,DX
-        INT     83H
+        CALL    VDISPLAY
         POP     BP
         MOV     [VADATTR],DX
         MOV     [VADMAPPED],0
@@ -1555,12 +1588,11 @@ VADPRINT:
         JNE     VADREJECT
         CMP     [VADMAPPED],0
         JNE     VADROOM
-        ; A ROM scroll can rotate the framebuffer. Resolve the row
-        ; once for the run so the physical address follows the rotation.
+        ; Resolve the row once for the run using the current RSA.
         XOR     DH,DH
         PUSH    BP
         MOV     AX,1A01H
-        INT     83H
+        CALL    VDISPLAY
         POP     BP
         JC      VADREJECT
         CMP     CX,7F60H
@@ -1639,11 +1671,11 @@ VADUNMAP:
         MOV     [OUTWRAP],1
 VADSUFFIX:
         JCXZ    VADRESTORE
-        CALL    VADCURSOR      ;ROM starts at the first uncommitted cell.
-VADROM: MOV     AL,[SI]
+        CALL    VADCURSOR      ;Parser starts at the first uncommitted cell.
+VADTAIL:MOV     AL,[SI]
         INC     SI
         CALL    OUTCHR
-        LOOP    VADROM
+        LOOP    VADTAIL
 VADRESTORE:
         POP     ES
         POP     DI
@@ -1679,8 +1711,7 @@ VADGQUERY:
 VADGACK:MOV     AX,5645H
         IRET
 
-; Commit the DOS cursor once at the ROM boundary. This also updates
-; the ROM's cursor sprite and Askloc state for INT 83h clients.
+; Commit the DOS cursor once at the write/slow-path boundary.
 VADFLUSH:
         CALL    VADDRAIN
 VADCURSOR:
@@ -1700,7 +1731,7 @@ VADCURSOR:
         PUSH    ES
         MOV     DX,[VADPOS]
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         POP     ES
         POP     DS
         POP     BP
@@ -1716,6 +1747,8 @@ VADFDONE:RET
 ; writes need VSCL suppressed. Spltscn resets cursor and current attr;
 ; restore both before writing and again when returning to the live layout.
 OUTAT:  PUSH    BX
+        CMP     [VRAMON],0      ;Native glyph primitives never auto-scroll.
+        JNE     OUTATWRITE
         CALL    LASTROW
         CMP     BL,CL
         JNE     OUTATWRITE
@@ -1725,7 +1758,7 @@ OUTAT:  PUSH    BX
         PUSH    DX
         MOV     AX,2700H       ;Askatr: read current attribute code.
         XOR     DX,DX
-        INT     83H
+        CALL    VDISPLAY
         PUSH    DX
         CALL    SPLITARGS
         AND     BYTE PTR CS:[BP+5],0FBH
@@ -1746,14 +1779,14 @@ OUTAT:  PUSH    BX
 SETMAINAT:
         PUSH    BX
         MOV     AX,0500H        ;Setatr in existing mode.
-        INT     83H
+        CALL    VDISPLAY
         JMP     SHORT OUTATPOS
 OUTATWRITE:
         CALL    OUTWRITE
 OUTATPOS:
         POP     DX
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         RET
 
 LASTROW:MOV     CL,CS:[TEXTROWS]
@@ -1769,16 +1802,16 @@ OUTWRITE:
         MOV     [OUTBUF],AL
         MOV     SI,OFFSET OUTBUF
         MOV     DX,8000H
-OUTINT: INT     83H
+OUTINT: CALL    VDISPLAY
         RET
 
 ; Wrap (or ESC E): return to column 1 and move down. Index explicitly
 ; scrolls within the current split even with automatic scrolling off.
 OUTNEXT:MOV     AX,0000H
         MOV     DX,000DH
-        INT     83H
+        CALL    VDISPLAY
         MOV     AH,0DH
-        INT     83H
+        CALL    VDISPLAY
         RET
 
 ; AL = pending output byte; caller saved the write-loop registers.
@@ -1847,7 +1880,7 @@ ESCGRAPH:
         JMP     SHORT ESCDONE
 ESCCLEAR:
         MOV     AX,1702H
-        INT     83H
+        CALL    VDISPLAY
         JMP     ESCHOME
 ESCSTART:
         MOV     [ESCSTATE],2
@@ -2025,7 +2058,7 @@ ESCMOV2:CMP     CL,80           ;No movement needs more than 80 cells.
 ESCJERASE:
         JMP     ESCERASE
 ESCSAVE:MOV     AH,26H
-        INT     83H
+        CALL    VDISPLAY
         MOV     [ESCSAVED],DX
         MOV     AL,[OUTWRAP]
         MOV     [ESCSWRAP],AL
@@ -2064,7 +2097,7 @@ ESCLIMY:CALL    LASTROW
         JBE     ESCLOC
         MOV     DL,CL
 ESCLOC: MOV     AH,08H
-ESCROM: INT     83H
+ESCROM: CALL    VDISPLAY
         CLC
         RET
 ESCERASE:
@@ -2094,7 +2127,7 @@ ESCEDGESUFFIX:
         CMP     AH,18H          ;K0: nothing to erase.
         JE      ESCEDGEDONE
         MOV     AH,26H
-        INT     83H
+        CALL    VDISPLAY
         CALL    LASTROW
         CMP     DL,CL
         JAE     ESCEDGEDONE
@@ -2102,9 +2135,9 @@ ESCEDGESUFFIX:
         INC     DL
         XOR     DH,DH
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,1700H
-        INT     83H
+        CALL    VDISPLAY
         POP     DX
         JMP     ESCLOC
 ESCEDGEDONE:
@@ -2123,7 +2156,7 @@ ESCLINE0:
         INC     CL
 ESCLINE1:
         MOV     AH,26H
-        INT     83H
+        CALL    VDISPLAY
         MOV     CH,CL
         CALL    LASTROW
         MOV     AL,CL
@@ -2136,7 +2169,7 @@ ESCLINE1:
 ESCLINE3:
         PUSH    DX
         MOV     AH,BL
-        INT     83H
+        CALL    VDISPLAY
         POP     DX
         XOR     DH,DH           ;NEC returns to column 1.
         JMP     ESCLOCATE
@@ -2147,7 +2180,7 @@ ESCREPORT:
         CMP     [ESCREPNEXT],0  ;Do not replace an unread response.
         JNE     ESCREPDONE
         MOV     AH,26H
-        INT     83H
+        CALL    VDISPLAY
         MOV     AL,DL
         INC     AL
         AAM
@@ -2176,7 +2209,7 @@ ESCREPDONE:
 ESCBOUNDARY:
         MOV     BP,AX
         MOV     AH,26H          ;Askloc.
-        INT     83H
+        CALL    VDISPLAY
         CMP     AL,0
         JNE     ESCBLEFT
         OR      DH,DH           ;No neighbor before column 1.
@@ -2189,7 +2222,7 @@ ESCBLEFT:CMP    DH,79           ;No neighbor after column 80.
 ESCBREAD:
         PUSH    DX
         MOV     AX,1A01H        ;Getadr: CX = physical TVRAM offset.
-        INT     83H
+        CALL    VDISPLAY
         JC      ESCBFAIL
         ADD     SI,CX
         MOV     DI,CX
@@ -2226,9 +2259,9 @@ ESCBCMP:TEST    AH,AH
         JZ      ESCBLOC
         ADD     DH,2
 ESCBLOC:MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,BP
-        INT     83H
+        CALL    VDISPLAY
         POP     DX
         JMP     ESCLOC          ;Restore the cursor after widening the range.
 ESCBFAIL:POP    DX
@@ -2349,6 +2382,12 @@ VAEDRESULT:
         POP     CX
         IRET
 
+; Stock ROM framebuffers. Also resident for takeover failure recovery.
+TEXTBUFS DW     0
+        DB      80,25
+        DW      SYSTEXT
+        DB      80,1
+
 ; The two layouts share the main framebuffer. The system buffer starts
 ; after all 25 main rows, so the split can change without copying text.
 TEXTROWS DB     25              ;Physical height including the system line.
@@ -2365,11 +2404,11 @@ LABELMODE:
         JE      LABELRET
         OR      AL,AL
         JNZ     LABELPOS
-        INT     83H             ;SftCtl off while the system row exists.
+        CALL    VDISPLAY             ;SftCtl off while the system row exists.
         JC      LABELRET
 LABELPOS:
         MOV     AH,26H          ;Askloc: Spltscn resets the cursor.
-        INT     83H
+        CALL    VDISPLAY
         CMP     CS:[LABELON],0
         JNE     LABELEXP
         CALL    LASTROW
@@ -2378,14 +2417,14 @@ LABELPOS:
         DEC     DL              ;When showing with cursor on the last row,
         PUSH    DX              ;scroll once to keep its text visible.
         MOV     AH,0DH          ;Index scrolls at the bottom margin.
-        INT     83H
+        CALL    VDISPLAY
         POP     DX
 LABELSHR:
         PUSH    DX
         CALL    SPLIT24
         JC      LABELPOP
         MOV     AX,2F0AH        ;SftCtl on, shift-aware.
-        INT     83H
+        CALL    VDISPLAY
         MOV     BYTE PTR CS:[LABELON],10
         JMP     SHORT LABELPOP
 LABELEXP:
@@ -2398,18 +2437,18 @@ LABELEXP:
         MOV     DL,CS:[TEXTROWS]
         DEC     DL              ;Clear stale text from the newly exposed row.
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,1802H        ;Eralin: whole current line.
-        INT     83H
+        CALL    VDISPLAY
         MOV     BYTE PTR CS:[LABELON],0
         JMP     SHORT LABELPOP
 LABELREC:
         MOV     AX,2F0AH        ;Split rejected: keep labels on.
-        INT     83H
+        CALL    VDISPLAY
 LABELPOP:
         POP     DX
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
 LABELRET: RET
 
 ESCGMODE:
@@ -2439,14 +2478,14 @@ GRAPHMARK:
         CMP     [LABELON],10
         JNE     GRAPHRET
         MOV     AH,26H          ;Save the main cursor.
-        INT     83H
+        CALL    VDISPLAY
         PUSH    DX
         MOV     AX,1B01H        ;Chcsn: select the system split.
-        INT     83H
+        CALL    VDISPLAY
         JC      GRAPHFAIL
         MOV     AH,08H
         MOV     DX,0100H        ;Locate at system column 2.
-        INT     83H
+        CALL    VDISPLAY
         MOV     AL,' '
         CMP     [OUTGRAPH],0
         JE      GRAPHCHAR
@@ -2456,12 +2495,12 @@ GRAPHCHAR:
         MOV     AX,0200H        ;Putstr with white on black (mode 1).
         MOV     DX,0070H
         MOV     SI,OFFSET OUTBUF
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,1B00H        ;Restore main split and cursor.
-        INT     83H
+        CALL    VDISPLAY
         POP     DX
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
 GRAPHRET: RET
 GRAPHFAIL:
         POP     DX
@@ -2487,7 +2526,7 @@ SPLITHGT:MOV    CS:[BP+4],AL
         PUSH    CS
         POP     ES
         MOV     AX,1D00H        ;Spltscn: select main screen 0.
-        INT     83H
+        CALL    VDISPLAY
         RET
 
 ; >3h/l: install the new CRT geometry without reallocating either buffer.
@@ -2502,11 +2541,11 @@ ESCROWS:
         XCHG    AL,[TEXTROWS]
         PUSH    AX              ;Old physical height, for rollback.
         MOV     AH,26H
-        INT     83H
+        CALL    VDISPLAY
         PUSH    DX              ;Old cursor, for rollback.
         MOV     AX,2700H
         XOR     DX,DX
-        INT     83H
+        CALL    VDISPLAY
         PUSH    DX              ;Current SGR attribute.
         CALL    ROWSINSTALL
         JNC     ROWSNEW
@@ -2535,13 +2574,19 @@ ROWSINSTALL:
         CMP     CS:[TEXTROWS],25
         JE      ROWSCRT
         OR      AL,10H
-ROWSCRT:INT     83H             ;Crtctl, 80 columns, 25 or 20 rows.
+ROWSCRT:CALL    VDISPLAY             ;Crtctl, 80 columns, 25 or 20 rows.
+        JNC     ROWSSPLIT
+        CMP     CS:[VRAMON],0
+        JE      ROWSSPLIT            ;Stock ROM CrtCtl carry is not relied on.
+        STC                         ;Native mode failed; leave the split alone.
+        RET
+ROWSSPLIT:
         CALL    SPLITARGS
         CALL    SETSPLIT
         JC      ROWSRET
         MOV     AH,25H
         MOV     AL,CS:[TEXTCURSOR]
-        INT     83H
+        CALL    VDISPLAY
         CMP     CS:[LABELON],0
         JE      ROWSOK
         CMP     CS:[FEPDRAWN],0
@@ -2550,11 +2595,161 @@ ROWSCRT:INT     83H             ;Crtctl, 80 columns, 25 or 20 rows.
         JMP     SHORT ROWSOK
 ROWSLABEL:
         MOV     AX,2F0AH        ;Sfkctl: refresh the system split.
-        INT     83H
+        CALL    VDISPLAY
         CALL    GRAPHMARK
         MOV     CS:[JFPDIRTY],1
 ROWSOK: CLC
 ROWSRET:RET
+
+; Common stock-console guard for F2h preflight and F5h takeover.
+VDAELIGIBLE:
+        CMP     CS:[VRAMON],0
+        JNE     VDAINELIGIBLE
+        CMP     CS:[LABELON],-1
+        JE      VDAINELIGIBLE
+        CMP     CS:[FEPDRAWN],0
+        JNE     VDAINELIGIBLE
+        CMP     CS:[JFPMODE],0
+        JE      VDAELIGIBLEOK
+        CMP     CS:[JFPMODE],3
+        JNE     VDAINELIGIBLE
+VDAELIGIBLEOK:
+        CLC
+        RET
+VDAINELIGIBLE:
+        STC
+        RET
+
+; The installer calls with interrupts masked, low stack and a tested
+; graphics aperture, before adding it to the MCB chain. No DOS calls.
+VDAFAIL:MOV     AX,5641H
+        IRET
+VDATAKE:
+        CALL    VDAELIGIBLE
+        JC      VDAFAIL
+        PUSH    DX
+        MOV     DX,0153H
+        IN      AL,DX
+        XOR     AL,BL
+        CMP     AL,5            ;Only the bank bits may differ.
+        POP     DX
+        JNE     VDAFAIL
+        MOV     AL,BL
+        AND     AL,1FH
+        CMP     AL,1
+        JNE     VDAFAIL
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    BP
+        PUSH    DS
+        PUSH    ES
+        PUSH    BX              ;Original map for the failure path.
+        PUSH    CS
+        POP     DS
+        CLD
+        MOV     DI,SYSTEXT+VNT_PITCH ;Reserve both stock ROM framebuffers.
+        CALL    VntInitAt
+        JC      VDARECOVER
+        CMP     [TEXTROWS],25
+        JE      VDALAYOUT
+        MOV     AL,[TEXTROWS]
+        CALL    VntMode
+        JC      VDARECOVER
+VDALAYOUT:
+        CALL    LASTROW
+        MOV     AL,CL
+        INC     AL
+        CALL    VntLayout
+        MOV     AL,[TEXTCURSOR]
+        CALL    NdCursor        ;Apply the DOS cursor state before publishing.
+        JC      VDARECOVER
+        MOV     [OUTWRAP],0
+        MOV     [VRAMON],1
+        MOV     [JFPSEEN],1      ;Use the DOS Shift-aware painter on input polls.
+        CMP     [LABELON],0
+        JE      VDASUCCESS
+        MOV     [JFPDIRTY],1
+        CALL    JFPRIDLE
+VDASUCCESS:
+        MOV     AX,5647H
+        JMP     SHORT VDAPOP
+VDARECOVER:
+        POP     AX
+        MOV     DX,0153H
+        OUT     DX,AL
+        PUSH    AX
+        ; Best effort while still on the ROM path. VA2 can skip programming
+        ; rasters when CrtCtl requests its cached mode. Switch to the other
+        ; row mode first; ROWSINSTALL below then reapplies the stock mode.
+        MOV     AX,2404H
+        CMP     [TEXTROWS],20
+        JE      VDARECRT
+        OR      AL,10H
+VDARECRT:
+        CALL    VDISPLAY
+        PUSH    CS
+        POP     ES
+        MOV     BP,OFFSET TEXTBUFS
+        MOV     CX,2
+        MOV     AX,1C00H
+        CALL    VDISPLAY
+        CALL    ROWSINSTALL
+        MOV     AX,5641H
+VDAPOP: ADD     SP,2
+        POP     ES
+        POP     DS
+        POP     BP
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+VDAIRET:IRET
+
+VDACURSOR:
+        CMP     CS:[VRAMON],0
+        JE      VDAIRET
+        PUSH    DS
+        PUSH    CS
+        POP     DS
+        CALL    VADFLUSH
+        POP     DS
+        MOV     DX,CS:[VntPos]
+        XCHG    DH,DL
+        MOV     AX,5648H
+        IRET
+
+VDASTATUS:
+        CMP     CS:[VRAMON],0
+        JE      VDAIRET
+        CMP     BX,80
+        JA      VDAIRET
+        PUSH    CX
+        PUSH    SI
+        PUSH    ES
+        PUSH    DS
+        PUSH    DS
+        POP     ES
+        PUSH    CS
+        POP     DS
+        CALL    VADFLUSH
+        MOV     CX,BX
+        JCXZ    VDASTEND
+VDASTBYTE:
+        MOV     AL,ES:[SI]
+        INC     SI
+        CALL    OUTCHR
+        LOOP    VDASTBYTE
+VDASTEND:
+        POP     DS
+        POP     ES
+        POP     SI
+        POP     CX
+        MOV     AX,5649H
+        IRET
 
         SUBTTL  Printer, AUX and clock.
         PAGE
@@ -2772,6 +2967,7 @@ AUX_TXERR:
 
 ; CLOCK$ reads and sets the PC-88VA calendar.
         INCLUDE VAFEP.INC
+        INCLUDE VANDISP.INC
         INCLUDE VACLOCK.INC
 
 TIM_RED:
@@ -3077,7 +3273,7 @@ HDBOOTFAIL:
         MOV     SI,OFFSET HDBOOTMSG
 HWBOOTMSG:MOV   DX,8000H
         MOV     AH,2
-        INT     83H
+        CALL    VDISPLAY
 HDSTOP: CLI
         HLT
         JMP     HDSTOP
@@ -3087,20 +3283,15 @@ IPLMSG  DB      13,10,'IPL and IO.SYS do not match',13,10,0
 
 ; J0.1 text-BIOS split. Define the ROM strings for display only; the
 ; DOS input queue and expansion continue to use CONKEYS/CONEDIT.
-TEXTBUFS DW     0
-        DB      80,25
-        DW      SYSTEXT
-        DB      80,1
-
 INITTEXT:
         MOV     AX,2404H        ;CrtCtl: 80x25, text on, non-interlaced.
-        INT     83H
+        CALL    VDISPLAY
         PUSH    CS
         POP     ES
         MOV     BP,OFFSET TEXTBUFS
         MOV     CX,2
         MOV     AX,1C00H        ;Allocfb: main and system buffers.
-        INT     83H
+        CALL    VDISPLAY
         JC      INITTX9
         CALL    SPLIT24
         JC      INITTX9
@@ -3121,7 +3312,7 @@ INITKN: INC     CL
         CMP     CL,32
         JB      INITKEY
         MOV     AX,2F0AH
-        INT     83H
+        CALL    VDISPLAY
         JC      INITTX9
         MOV     BYTE PTR CS:[LABELON],10
 INITTX9:RET

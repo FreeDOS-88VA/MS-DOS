@@ -303,7 +303,7 @@ VCCell:
 	INC	BX
 	CMP	[VCWrite],0
 	JE	VCStop
-	JMP	SHORT VCOut
+	JMP	VCOut
 
 ; VA holds a full row at physical column 79 until more text arrives.
 VCPhysical:
@@ -322,8 +322,16 @@ VCAsk:
 	PUSH	SI
 	PUSH	DI
 	PUSH	BP
-	MOV	AH,26H			; VA Askloc
+	PUSH	CX
+	MOV	AX,5641H
+	MOV	CL,0F6H
+	INT	0DCH
+	CMP	AX,5648H
+	JE	VCAsked
+	MOV	AH,26H			; Stock VA Askloc
 	INT	83H
+VCAsked:
+	POP	CX
 	CLD
 	POP	BP
 	POP	DI

@@ -33,7 +33,7 @@ def check_capture(path, screen):
     assert (rsa, hi, rh, rw) == (5 * 160, 0, 400, 640)
     assert words(frame + 4, 4) == (200, 0, 160, 0x7001)
     assert words(sprite, 31 * 4) == (0,) * (31 * 4)
-    assert words(sprite + 31 * 8, 4) == (0x4c0, 0x458, 0x3ed0, 0xf0)
+    assert words(sprite + 31 * 8, 4) == (0x6c0, 0x458, 0x3ed0, 0xf0)
     assert words(0x7da0, 16) == (0,) * 14 + (0xff, 0)
 
     def row(offset, glyphs, colors):

@@ -95,23 +95,28 @@ see [D5 — SASI dual boot](docs/D5-dual-boot.md).
 With 640 KiB of main RAM, remove `REM` from the `INSTALL` line in
 `CONFIG.SYS` and reboot. It points to `VRAM.COM` on the floppy and
 `C:\DOS\VRAM.COM` on the SASI disk. The default leaves graphics
-memory available and loads `VA98 /R` from `AUTOEXEC.BAT`. To activate
-the memory extension from the command line, first run `VA98 /U`,
-then run `VRAM`. Use a disposable disk in
-vaeg for testing. Physical machines have not been verified.
+memory available and loads `VA98 /R` from `AUTOEXEC.BAT`. To use the
+project Japanese input in this mode, run `JFP FEP` **before** `VRAM`.
+For automatic startup, put `INSTALL=JFP.COM FEP` (or
+`INSTALL=C:\DOS\JFP.COM FEP`) before the VRAM line in `CONFIG.SYS`.
+From the command line, unload VA98 with `VA98 /U` before running `VRAM`.
+Use a disposable disk in vaeg for testing. Physical machines have not
+been verified.
 
 The memory test erases all graphics planes. DOS then owns A0000h
 through DFFFFh as an additional 256 KiB of conventional memory.
 The resident code and stack consume a small part of main RAM.
-In this mode DOS writes ordinary CON text and its attributes directly
-to TVRAM. DOS keeps track of the cursor during a write and synchronizes
-it before returning or calling the ROM for operations such as scrolling
-and Shift-JIS pairs. Run `VRAM` again to report the active mode. Reboot without the
-`INSTALL` line to restore graphics.
+In this mode DOS uses a native text console for Shift-JIS, attributes,
+scrolling, cursor movement, and the key/composition row. It does not call
+the ROM text BIOS (INT 83h). The ROM JFP front end is unavailable; an
+already initialized project FEP can still use the ROM dictionary. Run
+`VRAM` again to report the active mode. Reboot without the VRAM `INSTALL`
+line to restore graphics.
 
 Both `CLS 3` and `CLS.COM 3` clear text only in this mode. ROM BASIC
-(including `/87`) and VZ refuse to start. GW-BASIC requires its code,
-data and stack in low RAM. Use DOS console programs only. Software
+(including `/87`) and VZ refuse to start. GW-BASIC still has direct ROM
+text calls and is not qualified for native mode. Use DOS console programs
+only. Software
 that changes the memory map or writes video RAM directly can corrupt
 DOS memory. Do not use graphics utilities or install this extension
 while a graphics or direct video TSR is resident.
