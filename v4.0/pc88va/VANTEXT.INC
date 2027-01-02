@@ -27,7 +27,7 @@ VNT_PATTERN    EQU VNT_LABEL+VNT_PITCH ;32 bytes in the gap, not the ROM pattern
 VNT_CHUNK      EQU 32
 
 ; Init owns its tables and cursor pattern. Main text and independent label
-; storage are disjoint; the label row (FFh) is not scanned in 640x400 mode.
+; storage are disjoint; the label row (FFh) is initially not scanned.
 ; The two text planes stop at 7DA0h/FDA0h (exclusive). No graphics writes.
 ; All offsets above are CPU bytes (sprite pattern address is a TSP word).
 
@@ -54,9 +54,18 @@ ENDM
 ; CF on IDP error/timeout (may leave display stopped or partly configured).
 ; Do not use the primitives unless init succeeded.
 VntInit:
+        XOR     DI,DI
+        ; Fall through.
+; VntInitAt: same, DI is an aligned row offset, with at least 50 rows
+; before VNT_LABEL. VAIO leaves the stock ROM's text buffers untouched:
+; its keyboard ROM can still redraw the old soft-key row on modifiers.
+VntInitAt:
+        MOV     CS:[VntHead],DI
         MOV     SI,OFFSET VntOff
         CALL    VntCommand
-        JC      VntInitDone
+        JNC     VntInitPorts
+        RET
+VntInitPorts:
         MOV     DX,0148H
         MOV     AL,3            ;V3 word access, 16-dot ANK, text enabled
         OUT     DX,AL
@@ -67,10 +76,14 @@ VntInit:
         XOR     AX,AX
         OUT     DX,AX
 
-        MOV     CS:[VntOrigin],AX
         MOV     CS:[VntPos],AX
+        MOV     AX,CS:[VntHead]
+        MOV     CS:[VntOrigin],AX
         MOV     CS:[VntVisible],1
         MOV     CS:[VntColor],70H
+        MOV     CS:[VntRows],25
+        MOV     CS:[VntRaster],16
+        XOR     AX,AX
         MOV     DI,VNT_SPR
         MOV     CX,256          ;Disable other sprites, clear all split fields
         CALL    VntFill
@@ -85,7 +98,11 @@ VntInitWord:
         CMP     SI,OFFSET VntTableEnd
         JB      VntInitWord
 
-        XOR     DI,DI
+        MOV     DI,VNT_RSA
+        MOV     AX,CS:[VntOrigin]
+        MOV     CX,1
+        CALL    VntFill
+        MOV     DI,CS:[VntOrigin]
         MOV     CX,VNT_COLS*VNT_ROWS
         CALL    VntBlank
         CALL    VntClearLabel
@@ -101,6 +118,44 @@ VntInitCmd:
 VntInitDone:
         RET
 
+; VntMode: AL = 20 or 25 physical rows. Set rasters; follow with
+; VntLayout (AL = visible main rows, either full height or one less).
+VntMode:
+        MOV     SI,OFFSET VntDef25
+        CMP     AL,25
+        JE      VntModeSet
+        MOV     SI,OFFSET VntDef20
+VntModeSet:
+        PUSH    SI
+        CALL    VntCommand
+        POP     SI
+        JC      VntModeDone
+        MOV     AL,CS:[SI+5]
+        INC     AL
+        MOV     CS:[VntRaster],AL
+        CLC
+VntModeDone:
+        RET
+
+VntLayout:
+        MOV     CS:[VntRows],AL
+        MUL     CS:[VntRaster]
+        MOV     DI,VNT_SCR+14H
+        MOV     CX,1
+        CALL    VntFill
+        XOR     AX,AX
+        MOV     AL,CS:[VntRaster]
+        MOV     DI,VNT_SCR+34H
+        MOV     CX,1
+        CALL    VntFill
+        MOV     DX,CS:[VntPos]
+        CMP     DH,CS:[VntRows]
+        JB      VntLayoutPos
+        MOV     DH,CS:[VntRows]
+        DEC     DH
+VntLayoutPos:
+        JMP     VntLocate
+
 ; VntGetPos / VntLocate: DX = zero-based row in DH and column in DL.
 ; Locate updates sprite and state; CF if out of bounds. No implicit wrap.
 VntGetPos:
@@ -108,7 +163,7 @@ VntGetPos:
         RET
 
 VntLocate:
-        CMP     DH,VNT_ROWS
+        CMP     DH,CS:[VntRows]
         JAE     VntBadCoord
         CMP     DL,VNT_COLS
         JAE     VntBadCoord
@@ -125,14 +180,19 @@ VntShow:
         MOV     CS:[VntVisible],AL
 VntDrawCursor:
         MOV     DX,CS:[VntPos]
-        XOR     BX,BX
-        MOV     BL,DH
+        MOV     AL,DH
+        MUL     CS:[VntRaster]
+        SHR     AX,1            ;Y in double-height sprite units
+        CMP     CS:[VntRaster],16
+        JE      VntDrawY
+        ADD     AX,2            ;Underline in the last two rasters.
+VntDrawY:MOV    BX,AX
         MOV     CL,3
-        SHL     BX,CL           ;Y in double-height sprite units
         CMP     CS:[VntVisible],0
         JE      VntCursorHidden
-        OR      BX,0400H        ;Sprite enable
+        OR      BX,0200H        ;Sprite enable (SW).
 VntCursorHidden:
+        OR      BX,0400H        ;Eight scan units, double height.
         MOV     AL,DL
         XOR     AH,AH
         SHL     AX,CL           ;X in pixels
@@ -211,7 +271,10 @@ VntCell:
 VntWrite:
         MOV     SI,AX
         CALL    VntOffset
-        JC      VntWriteDone
+        JNC     VntWriteCell
+        RET
+VntWriteCell:
+        MOV     CH,DL           ;Keep the column while DX is the map port.
         XOR     BX,BX
         MOV     BL,CS:[VntColor]
         PUSH    BP
@@ -219,9 +282,45 @@ VntWrite:
         MOV     AX,0A000H
         MOV     ES,AX
         VNT_MAP
+        ; Replacing only one half of a matched pair blanks its mate.
+        OR      CH,CH
+        JZ      VntWriteRight
+        MOV     AX,ES:[DI]
+        TEST    AH,80H
+        JZ      VntWriteRight
+        AND     AH,7FH
+        CMP     AX,ES:[DI-2]
+        JNE     VntWriteRight
+        MOV     WORD PTR ES:[DI-2],' '
+        MOV     ES:[DI-2+VNT_ATTRPLANE],BX
+VntWriteRight:
+        ADD     CH,CL
+        CMP     CH,VNT_COLS
+        JAE     VntWriteCells
+        CMP     CL,2
+        JE      VntWritePairRight
+        MOV     AX,ES:[DI]
+        TEST    AH,AH
+        JLE     VntWriteCells
+        OR      AH,80H
+        CMP     AX,ES:[DI+2]
+        JNE     VntWriteCells
+        MOV     WORD PTR ES:[DI+2],' '
+        MOV     ES:[DI+2+VNT_ATTRPLANE],BX
+        JMP     SHORT VntWriteCells
+VntWritePairRight:
+        MOV     AX,ES:[DI+2]
+        TEST    AH,AH
+        JLE     VntWriteCells
+        OR      AH,80H
+        CMP     AX,ES:[DI+4]
+        JNE     VntWriteCells
+        MOV     WORD PTR ES:[DI+4],' '
+        MOV     ES:[DI+4+VNT_ATTRPLANE],BX
+VntWriteCells:
         MOV     ES:[DI],SI
         MOV     ES:[DI+VNT_ATTRPLANE],BX
-        CMP     CX,2
+        CMP     CL,2
         JNE     VntWriteUnmap
         OR      SI,8000H
         MOV     ES:[DI+2],SI
@@ -255,7 +354,10 @@ VntBadErase:
 
 VntClear:
         MOV     DI,CS:[VntOrigin]
-        MOV     CX,VNT_COLS*VNT_ROWS
+        MOV     AL,CS:[VntRows]
+        MOV     CL,VNT_COLS
+        MUL     CL
+        MOV     CX,AX
         CALL    VntBlank
         XOR     DX,DX
         JMP     VntLocate
@@ -274,21 +376,24 @@ VntScroll:
         CMP     AX,VNT_LASTRSA
         JB      VntScrollAdvance
         MOV     SI,VNT_LASTRSA+VNT_PITCH
-        XOR     DI,DI
-        MOV     CX,VNT_COLS*(VNT_ROWS-1)
+        MOV     DI,CS:[VntHead]
+        CALL    VntRetained
         CALL    VntCopy
         MOV     SI,VNT_ATTRPLANE+VNT_LASTRSA+VNT_PITCH
-        MOV     DI,VNT_ATTRPLANE
-        MOV     CX,VNT_COLS*(VNT_ROWS-1)
+        MOV     DI,CS:[VntHead]
+        ADD     DI,VNT_ATTRPLANE
+        CALL    VntRetained
         CALL    VntCopy
-        XOR     AX,AX
+        MOV     AX,CS:[VntHead]
         JMP     SHORT VntScrollBlank
 VntScrollAdvance:
         ADD     AX,VNT_PITCH
 VntScrollBlank:
         PUSH    AX
         MOV     DI,AX
-        ADD     DI,(VNT_ROWS-1)*VNT_PITCH
+        CALL    VntRetained
+        SHL     CX,1
+        ADD     DI,CX
         MOV     CX,VNT_COLS
         CALL    VntBlank
         POP     AX
@@ -297,6 +402,14 @@ VntScrollBlank:
         MOV     CX,1
         JMP     VntFill
 
+VntRetained:
+        MOV     AL,CS:[VntRows]
+        DEC     AL
+        MOV     CL,VNT_COLS
+        MUL     CL
+        MOV     CX,AX
+        RET
+
 ; Internals. DX -> DI, validate BEFORE computing any TVRAM address.
 ; SI (cell data) and CX (count) untouched.
 VntOffset:
@@ -304,7 +417,7 @@ VntOffset:
         JAE     VntBadOffset
         CMP     DH,0FFH
         JE      VntOffsetLabel
-        CMP     DH,VNT_ROWS
+        CMP     DH,CS:[VntRows]
         JAE     VntBadOffset
         MOV     AL,DH
         MOV     BL,VNT_PITCH
@@ -438,12 +551,13 @@ VntCommandDone:
 VntOff  DB      0,13H           ;DSPOFF
 VntSetup:
         DB      14,10H,1,87,16,0,159,0,16,15,25,0,144,64,7,8 ;SYNC, 640x400
-        DB      6,14H,0,128,32,15,15,32 ;DSPDEF, attribute delta 8000h
+VntDef25 DB     6,14H,0,128,32,15,15,32 ;DSPDEF, attribute delta 8000h
         DB      1,16H,0         ;ACTSCR split 0
-        DB      1,15H,0FAH      ;CURDEF sprite 31, steady
+        DB      1,15H,0F8H      ;CURDEF sprite 31; descriptor controls SW
         DB      3,82H,7EH,0,2   ;SPRON at 7E00h, double height
         DB      3,12H,7FH,0,0   ;DSPON at 7F00h
 VntSetupEnd:
+VntDef20 DB     6,14H,0,128,32,19,19,32
 
 VntTable:
         DW      VNT_SCR+04H,VNT_BACKROWS
@@ -451,6 +565,12 @@ VntTable:
         DW      VNT_SCR+0AH,7001H ;Attribute mode 1, black background
         DW      VNT_SCR+14H,400
         DW      VNT_SCR+16H,640
+        DW      VNT_SCR+24H,1
+        DW      VNT_SCR+28H,VNT_PITCH
+        DW      VNT_SCR+2AH,7001H
+        DW      VNT_SCR+30H,VNT_LABEL
+        DW      VNT_SCR+34H,16
+        DW      VNT_SCR+36H,640
         DW      VNT_CURSOR+4,VNT_PATTERN/2
         DW      VNT_CURSOR+6,00F0H ;Monochrome, white, transparent zero bits
         DW      VNT_PATTERN+0,0,VNT_PATTERN+2,0
@@ -462,7 +582,10 @@ VntTable:
         DW      VNT_PATTERN+24,0,VNT_PATTERN+26,0
         DW      VNT_PATTERN+28,00FFH,VNT_PATTERN+30,0 ;8x2 underline
 VntTableEnd:
+VntHead         DW 0           ;First backing row (byte offset).
 VntOrigin       DW 0           ;Byte offset mirrored by split 0 RSA
 VntPos          DW 0           ;Cursor row:col, independent of RSA
 VntColor        DB 70H
 VntVisible      DB 1
+VntRows         DB 25
+VntRaster       DB 16

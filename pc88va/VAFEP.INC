@@ -548,11 +548,11 @@ IFNDEF VA98FEP
         ; Reuse the system buffer for composition. Preserve the
         ; editor's last row and return to it after confirmation.
         MOV     AH,26H
-        INT     83H
+        CALL    VDISPLAY
         MOV     CS:[FEPSAVEDPOS],DX
         MOV     AX,2700H
         XOR     DX,DX
-        INT     83H
+        CALL    VDISPLAY
         MOV     CS:[FEPSAVEDATTR],DX
         CALL    SPLIT24
         MOV     DX,CS:[FEPSAVEDPOS]
@@ -563,21 +563,21 @@ FEPHIDDEN:
         RET
 FEPNORMAL:
         MOV     AX,2F00H
-        INT     83H
+        CALL    VDISPLAY
 FEPACTIVE:
         MOV     CS:[FEPDRAWN],1
 FEPPAINT:
         MOV     AH,26H          ;Askloc main cursor as in GRAPHMARK.
-        INT     83H
+        CALL    VDISPLAY
         PUSH    DX
         MOV     AX,1B01H        ;Chcsn, system split.
-        INT     83H
+        CALL    VDISPLAY
         JC      FEPUIRET
         XOR     DX,DX
         MOV     AH,08H          ;Locate at column 1 of system row.
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,1802H        ;Eralin, whole row.
-        INT     83H
+        CALL    VDISPLAY
         PUSH    CS
         POP     DS
         CLD
@@ -614,13 +614,13 @@ FEPRESTORE:
 ELSE
         MOV     AX,0200H        ;Putstr, explicit mode-1 attribute.
         MOV     DX,0070H
-        INT     83H
+        CALL    VDISPLAY
         MOV     AX,1B00H
-        INT     83H
+        CALL    VDISPLAY
 FEPUIRET:
         POP     DX
         MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         PUSH    CS
         POP     DS
         RET
@@ -635,19 +635,19 @@ FEPRESTORE:
         CALL    SETSPLIT
         MOV     AX,0500H
         MOV     DX,CS:[FEPSAVEDATTR]
-        INT     83H
+        CALL    VDISPLAY
         MOV     DX,CS:[FEPSAVEDPOS]
         JMP     SHORT FEPLOC
 FEPKEYROW:
         MOV     AX,2F0AH
-        INT     83H
+        CALL    VDISPLAY
         MOV     CS:[JFPDIRTY],1
         CALL    JFPRIDLE        ;Overwrite all composition pixels now.
         PUSH    CS
         POP     DS
 FEPRRET:RET
 FEPLOC: MOV     AH,08H
-        INT     83H
+        CALL    VDISPLAY
         PUSH    CS
         POP     DS
         RET

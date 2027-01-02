@@ -6,7 +6,7 @@ from command_test import ROOT, disk, inspect_disk, path, scratch_dir, system_fil
 from keyboard_test import Keyboard
 
 
-def run(image, out, model, vram=False):
+def run(image, out, model, vram=False, native_trace=False):
     names = ['JFP.COM', 'VA98.COM', 'NG.COM', 'NGLIC.TXT']
     if vram:
         names.append('VRAM.COM')
@@ -19,12 +19,20 @@ def run(image, out, model, vram=False):
         raise SystemExit('NGLIC.TXT differs from the Ng license')
 
     files.append(('TEST.TXT', '本文\r\n'.encode('cp932'), 32))
-    commands = ['VRAM', 'IF ERRORLEVEL 1 GOTO END'] if vram else []
-    commands += ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END']
-    if not vram:
+    commands = ['JFP FEP', 'IF ERRORLEVEL 1 GOTO END']
+    if native_trace:
+        from vram_takeover import probe, verify_trace
+        files.append(probe(out.parent))
+        commands += ['TAKEOVER B', 'IF ERRORLEVEL 1 GOTO END']
+    if vram:
+        commands += ['VRAM', 'IF ERRORLEVEL 1 GOTO END']
+    else:
         commands += ['VA98 /R', 'IF ERRORLEVEL 1 GOTO END']
-    commands += ['NG TEST.TXT', 'IF ERRORLEVEL 1 GOTO END', 'ECHO NG-END', ':END']
-    keys = Keyboard(1350)
+    commands += ['NG TEST.TXT', 'IF ERRORLEVEL 1 GOTO END', 'ECHO NG-END']
+    if native_trace:
+        commands.append('TAKEOVER E')
+    commands.append(':END')
+    keys = Keyboard(1800 if native_trace else 1450 if vram else 1350)
     keys.keys('A', 'B', 'ZENKAKU', *'NIHONGO', 'SPACE', delay=30)
     keys.shot('candidate')
     keys.keys('RETURN', 'ZENKAKU', delay=30)
@@ -38,12 +46,18 @@ def run(image, out, model, vram=False):
     keys.shot('resumed')
     keys.keys('CTRL+X', 'CTRL+C', delay=65)
     keys.frame += 220
-    _, shots = keys.run(out, model, disk(sector, files, commands), ram=640)
+    _, shots = keys.run(out, model, disk(sector, files, commands), ram=640, fdctrace=native_trace)
     if not shots['boot'].startswith('本文\n') or 'Ng: test.txt' not in shots['boot']:
         raise SystemExit(f'{out}: failed to open TEST.TXT')
     from m75_scsi_harness import decode_screen
     candidate = (out / 's1.tvram.bin').read_bytes()
-    system_row = 44 + int.from_bytes(candidate[12:16], 'little') + 25 * 160
+    header = 44 + int.from_bytes(candidate[12:16], 'little')
+    main_table = int.from_bytes(candidate[header-28:header-24], 'little')
+    if vram and main_table == 0x7f00:
+        rsa = int.from_bytes(candidate[header+main_table+0x30:header+main_table+0x34], 'little')
+        system_row = header + rsa
+    else:
+        system_row = header + 25 * 160
     if not candidate[system_row:system_row + 8:2].startswith(b'[C]'):
         raise SystemExit(f'{out}: conversion candidate was not displayed')
     saved = decode_screen(out / 's3.tvram.bin')['lines']
@@ -64,6 +78,10 @@ def run(image, out, model, vram=False):
     actual, _ = inspect_disk(out / 'boot.d88')
     if actual.get(path('TEST.TXT')) != (expected + '\r\n').encode('cp932'):
         raise SystemExit(f'{out}: wrong Shift-JIS bytes or line ending')
+    if native_trace:
+        if 'M24-NOROM-OK' not in shots['end'].splitlines():
+            raise SystemExit(f'{out}: missing poison or rejection proof')
+        verify_trace(out / 'vaeg.log')
     print('PASS', model, 'VRAM' if vram else 'VA98', 'Ng 25 rows, JFP, Shift-JIS save and shell')
 
 
@@ -73,5 +91,8 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('model', choices=['va', 'va2'])
     parser.add_argument('--vram', action='store_true')
+    parser.add_argument('--native-trace', action='store_true', help='require patched vaeg INT 83h trace')
     args = parser.parse_args()
-    run(args.image, scratch_dir(args.output) / 'ng', args.model, args.vram)
+    if args.native_trace and not args.vram:
+        parser.error('--native-trace requires --vram')
+    run(args.image, scratch_dir(args.output) / 'ng', args.model, args.vram, args.native_trace)

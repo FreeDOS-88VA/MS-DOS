@@ -8,6 +8,14 @@ ENTRY:  JMP START
 ; dedicated text-only boot until reset, so reject all graphics requests.
 NOGRAPH:MOV AX,0FFFFH
         IRET
+; A legacy caller must not reach the ROM text renderer. No old vector
+; is saved here. Core DOS code does not issue this interrupt at all.
+NOTEXT: PUSH BP
+        MOV BP,SP
+        OR WORD PTR [BP+6],1
+        POP BP
+        MOV AX,0FFFFH
+        IRET
 ; The VA2 ROM can switch out GVRAM in vertical retrace, even
 ; between DOS calls. A stack starting at 9000h can cross A0000h.
 ; Save the high SS:SP with IF clear. Nested interrupts already have
@@ -15,7 +23,7 @@ NOGRAPH:MOV AX,0FFFFH
 OLDSS   DW 0
 OLDSP   DW 0
 ARGAX   DW 0
-        IRP N,<08,09,0A,83>
+        IRP N,<08,09,0A>
 OLD&N   DD 0
 TRAP&N: PUSHF
         PUSH AX
@@ -39,40 +47,24 @@ HIGH&N: POP AX
         CLI
         MOV SS,CS:[OLDSS]
         MOV SP,CS:[OLDSP]
-        IF N&H EQ 83H
-        ; Only text BIOS calls return carry. Hardware IRQs must
-        ; preserve the interrupted program's flags exactly.
-        PUSH BP
-        MOV BP,SP
-        JC CARRY83
-        AND WORD PTR [BP+6],0FFFEH
-        JMP SHORT END83
-CARRY83:OR WORD PTR [BP+6],1
-END83:  POP BP
-        ENDIF
         IRET
         ENDM
         EVEN
         DW 512 DUP (0)
 RESEND  LABEL BYTE
-FLAGPTR DD 0
 START:  CLD
-        MOV AX,5641H
-        MOV CL,0F2H
-        INT 0DCH
+        CALL PREFLIGHT
         CMP AX,5643H
         JNE CHECKABI
         JMP ALREADY
 CHECKABI:
-        CMP AX,5642H
+        CMP AX,5646H
         JNE BADABI
         MOV AX,CS
         CMP AX,9000H
         JB CHECKVA98
 BADABI: JMP BAD
 CHECKVA98:
-        MOV WORD PTR [FLAGPTR],BX
-        MOV WORD PTR [FLAGPTR+2],DX
         ; VA98's INT 18h hook owns a different use of this window.
         MOV AX,3518H
         INT 21H
@@ -113,32 +105,45 @@ NEXT:   CMP AX,0A000H
         JNE BAD
         CMP AX,0A000H
         JNE BAD
-        MOV DX,153H
-        IN AL,DX
-        MOV AH,AL
-        AND AL,1FH
-        CMP AL,1
-        JE EXTEND
+        JMP SHORT EXTEND
 BAD:    MOV DX,OFFSET ERRORMSG
 REPORT: MOV AH,9
         INT 21H
         MOV AX,4C01H
         INT 21H
-ALREADY:MOV SI,OFFSET ACTIVE
-        MOV DX,8000H
-        MOV AH,02H
-        INT 83H
+ALREADY:CALL STATUS
+        CMP AX,5649H           ;5643h alone also matches an active old IO.SYS.
+        JNE BAD
         MOV AX,4C00H
         INT 21H
-; BX is the final MCB. Test all planes together before publishing
-; anything. Do not run DOS with a half-linked arena or a live hook.
-EXTEND: PUSH BX
-        PUSH AX
+PREFLIGHT:
+        MOV AX,5641H
+        MOV CL,0F2H
+        INT 0DCH
+        RET
+LOCKFAIL:
+        POPF
+        JMP BAD
+; BX is the final MCB. DOS calls are finished. Recheck with IF masked
+; and keep it masked through the fixed two probe passes (4 x 32K words
+; written and compared per pass), bounded native setup and publication.
+; An IRQ cannot change console eligibility or the bank in this window.
+EXTEND: PUSHF
         CLI
+        CALL PREFLIGHT
+        CMP AX,5646H
+        JNE LOCKFAIL
+        MOV DX,153H
+        IN AL,DX
+        MOV AH,AL
+        AND AL,1FH
+        CMP AL,1
+        JNE LOCKFAIL
+        PUSH BX
+        PUSH AX
         MOV AL,AH
         XOR AL,5
         OUT DX,AL
-        STI
         MOV BP,05555H
 PASS1:  MOV BX,0A000H
 FILL:   MOV ES,BX
@@ -166,11 +171,20 @@ VERIFIED:
         NOT BP
         CMP BP,0AAAAH
         JE PASS1
+        ; Take over the console before publishing any new memory or hooks.
         POP AX
+        PUSH AX
+        MOV BL,AH              ;Original port 153h value.
+        MOV AX,5641H
+        MOV CL,0F5H
+        INT 0DCH
+        CMP AX,5647H
+        JE PUBLISH
+        JMP FAILED
+PUBLISH:POP AX
         POP BX
         ; A COM can own the final MCB. Append a free block without
         ; resizing that owner. DOS coalesces it on the next allocation.
-        CLI
         MOV AX,0A000H
         MOV ES,AX
         XOR DI,DI
@@ -181,10 +195,8 @@ VERIFIED:
         MOV WORD PTR ES:[3],3FFFH
         MOV ES,BX
         MOV BYTE PTR ES:[0],'M'
-        LES DI,[FLAGPTR]
-        MOV BYTE PTR ES:[DI],1
         MOV ES,AX
-        IRP N,<08,09,0A,83>
+        IRP N,<08,09,0A>
         MOV AX,ES:[N&H*4]
         MOV WORD PTR [OLD&N],AX
         MOV AX,ES:[N&H*4+2]
@@ -192,27 +204,35 @@ VERIFIED:
         MOV WORD PTR ES:[N&H*4],OFFSET TRAP&N
         MOV WORD PTR ES:[N&H*4+2],CS
         ENDM
+        MOV WORD PTR ES:[83H*4],OFFSET NOTEXT
+        MOV WORD PTR ES:[83H*4+2],CS
         MOV WORD PTR ES:[8FH*4],OFFSET NOGRAPH
         MOV WORD PTR ES:[8FH*4+2],CS
-        STI
-        ; Use the BIOS directly here. DOS console output could take
-        ; Ctrl-Break and free our PSP before function 31h.
-        MOV SI,OFFSET ACTIVE
-        MOV DX,8000H
-        MOV AH,02H
-        INT 83H
+        POPF
+        ; The native status service never enters DOS or checks Ctrl-Break.
+        CALL STATUS
         MOV DX,OFFSET RESEND+15
         MOV CL,4
         SHR DX,CL
         MOV AX,3100H
         INT 21H
+STATUS: PUSH CS
+        POP DS
+        MOV SI,OFFSET ACTIVE
+        MOV BX,ACTIVEEND-ACTIVE
+        MOV AX,5641H
+        MOV CL,0F7H
+        INT 0DCH
+        RET
 FAILED: POP AX
         POP BX
+        MOV DX,153H
         MOV AL,AH
         OUT DX,AL
-        JMP BAD
+        JMP LOCKFAIL
 ERRORMSG DB 'VRAM needs PC-88VA, 640 KB and text mode.',13,10,'$'
 VA98MSG DB 'Unload VA98 with VA98 /U before running VRAM.',13,10,'$'
-ACTIVE DB 'VRAM active: 640 + 256 = 896 KB.',13,10,0
+ACTIVE DB 'VRAM active: 640 + 256 = 896 KB.',13,10
+ACTIVEEND LABEL BYTE
 CODE ENDS
         END ENTRY

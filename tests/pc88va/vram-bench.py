@@ -51,7 +51,7 @@ def trace(log):
     return ticks, begin[1], writes, changes, calls
 
 
-def workload(out, model, sector, files, name):
+def workload(out, model, sector, files, name, native=False):
     out.mkdir()
     chunk = 'abcあ亜-' if name == 'sjis' else 'abcdefg-'
     lines = [f'LINE {i:02d}: ' + chunk * 6 + 'xyz012' for i in range(16)]
@@ -68,6 +68,10 @@ def workload(out, model, sector, files, name):
     if screen.splitlines() != expected:
         raise ValueError(f'unexpected DOS completion/display; see {run / "screens.txt"}')
     ticks, hz, writes, changes, calls = trace(run / 'vaeg.log')
+    if native and calls:
+        raise ValueError(f'native write issued INT 83h: {dict(calls)}')
+    if not native and name == 'scroll' and calls[0x0d] != len(lines):
+        raise ValueError(f'expected one ROM Index per LF, got {calls[0x0d]}')
     counts = ' '.join(f'{ah:02X}h:{n}' for ah, n in sorted(calls.items())) or 'none'
     print(f'{model} {name}: {len(payload)} B, {ticks} ticks @ {hz} Hz '
           f'({ticks / hz * 1000:.3f} ms), 0153h {writes} writes / {changes} transitions, '
@@ -81,12 +85,13 @@ def main():
     parser.add_argument('image', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('model', choices=['va', 'va2'])
+    parser.add_argument('--native', action='store_true', help='require zero INT 83h in the write window')
     args = parser.parse_args()
     out = scratch_dir(args.out)
     sector, files = system_files(args.image, ['VRAM.COM'])
     for name in ('ascii', 'sjis', 'scroll'):
         try:
-            workload(out / name, args.model, sector, files, name)
+            workload(out / name, args.model, sector, files, name, args.native)
         except ValueError as exc:
             raise SystemExit(f'{args.model} {name}: {exc}') from exc
 

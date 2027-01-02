@@ -175,7 +175,19 @@ FEPFREEOLD:
 FEPMESSAGE:
         MOV     DX,OFFSET FEPMSG
         JMP     SUCCESS
-RESERVE:CALL    SETUPIO
+RESERVE:MOV     AX,5641H
+        MOV     CL,0F2H
+        INT     0DCH
+        CMP     AX,5643H
+        JNE     RESERVENORMAL
+        MOV     DX,OFFSET NATIVEROMMSG
+        CMP     [HEADLESS],0
+        JE      NATIVEFAIL
+        MOV     DX,OFFSET NATIVEFEPMSG
+NATIVEFAIL:
+        JMP     FAIL
+RESERVENORMAL:
+        CALL    SETUPIO
         MOV     BX,1
         CALL    VAIO
         CMP     BX,2
@@ -267,6 +279,9 @@ ROLLBACK:
         MOV     BX,3
         CALL    VAIO
         JMP     FAIL
+
+NATIVEROMMSG DB 'ROM JFP is unavailable with VRAM active.',13,10,'$'
+NATIVEFEPMSG DB 'Run JFP FEP before VRAM to initialize the dictionary.',13,10,'$'
 
 INSTALLDICT:
         MOV     SI,OFFSET RECORDS
