@@ -101,3 +101,27 @@ on VA with stock vaeg `68bb0fd3`. A full guard pass was not established on VA
 with the benchmark build: the fixed first capture did not show `HIGH MEMORY OK`,
 though the later `PLANES-OK` marker was present. The benchmark's own complete
 canary and screen checks passed on both models.
+
+## M22: 16-cell ASCII staging
+
+The incremental M22 image assembled and booted on VA and VA2. Using the same
+patched vaeg and the exact M20 fixture above, `vram-bench.py` measured:
+
+| Model | Workload | Guest ticks | Guest ms | 0153h writes | Bank transitions (M20 → M22) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| VA | ASCII | 6,069,603 | 759.916 | 542 | 2,294 → 434 |
+| VA | Shift-JIS | 7,874,679 | 985.912 | 2,155 | 3,022 → 2,016 |
+| VA | Scroll | 8,955,434 | 1121.223 | 603 | 2,304 → 444 |
+| VA2 | ASCII | 6,112,221 | 765.252 | 671 | 2,340 → 478 |
+| VA2 | Shift-JIS | 7,620,178 | 954.049 | 2,366 | 3,116 → 2,102 |
+| VA2 | Scroll | 8,915,073 | 1116.170 | 778 | 2,326 → 460 |
+
+ASCII bank transitions fell 81.1% (VA) and 79.6% (VA2), exceeding the 30%
+gate. ASCII guest time fell 7.0% and 7.1%, respectively; mixed Shift-JIS and
+scroll also took less guest time on both models. INT 83h counts were unchanged
+from M20. All six writes returned 1,040 bytes, passed GVRAM canaries, and
+produced byte-identical TVRAM captures and decoded screen text versus M20.
+
+With stock vaeg, the cooked console comparison against `/tmp/va19/test.d88`
+passed on both models (7,561 → 294 counted ROM calls), as did raw and string
+on VA2. The stock GVRAM guard and `ng-test.py --vram` passed on both models.
