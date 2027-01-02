@@ -392,7 +392,7 @@ KEYSTS_Func DB  1
 CHAR    DB      0               ;Cached ordinary character, or 0.
 KEYNEXT DW      0               ;Offset of next string byte, or 0.
 OUTBUF  DB      0,0             ;NUL-terminated output string.
-; Direct text state is valid only within one CON write. ROM clients can
+; Direct text state is valid only within one CON write group. ROM clients can
 ; change the console between DOS calls without going through VAIO.
 VADBATCH DB     0               ;One cooked DOS transfer may span requests.
 VADVALID DB     0
@@ -401,6 +401,10 @@ VADMAPPED DB    0
 VADPOS  DW      0               ;Column in high byte, row in low byte.
 VADATTR DW      0
 VADBASE DW      0               ;TVRAM offset of column zero.
+VADMAX  EQU     16
+VADLIMIT DW     0               ;Run capacity at the committed column.
+VADCOUNT DW     0
+VADBUF  DB      VADMAX DUP (0)  ;Resident low RAM, visible with TVRAM mapped.
 ESCOCTETS EQU   96             ;Hard bound, including discarded parameters.
 ESCSTATE DB     0              ;0=idle, 1=ESC, 2=CSI, 3/4=direct, 5=ESC ).
 ESCBUDGET DB    0              ;Byte budget left in the current CSI.
@@ -1469,12 +1473,34 @@ VADCHAR:
         CMP     [FEPDRAWN],0
         JNE     VADSPECIAL
         CMP     AL,0DH
-        JE      VADTRY
+        JE      VADCR
         CMP     AL,20H
         JB      VADSPECIAL
         CMP     AL,7EH
         JA      VADSPECIAL
-VADTRY: PUSH    AX
+        MOV     BX,[VADCOUNT]
+        OR      BX,BX
+        JNZ     VADAPPEND
+        CALL    VADSTART
+        JC      VADSPECIAL
+        XOR     BX,BX
+VADAPPEND:
+        MOV     [VADBUF+BX],AL
+        INC     BX
+        MOV     [VADCOUNT],BX
+        CMP     BX,[VADLIMIT]
+        JNE     VADRETURN
+        JMP     VADDRAIN
+VADCR:  CALL    VADDRAIN       ;Commit cells before changing the column.
+        JMP     SHORT VADSTART
+VADSPECIAL:
+        CALL    VADFLUSH
+        JMP     OUTCHR
+VADRETURN:
+        RET
+
+VADSTART:
+        PUSH    AX
         PUSH    BX
         PUSH    CX
         PUSH    DX
@@ -1494,11 +1520,7 @@ VADTRY: PUSH    AX
         POP     CX
         POP     BX
         POP     AX
-        JC      VADSPECIAL
         RET
-VADSPECIAL:
-        CALL    VADFLUSH
-        JMP     OUTCHR
 
 VADPUT: CMP     [VADVALID],0
         JNE     VADREADY
@@ -1532,7 +1554,7 @@ VADPRINT:
         CMP     [OUTWRAP],0
         JNE     VADREJECT
         CMP     [VADMAPPED],0
-        JNE     VADCELL
+        JNE     VADROOM
         ; A ROM scroll can rotate the framebuffer. Resolve the row
         ; once for the run so the physical address follows the rotation.
         XOR     DH,DH
@@ -1545,13 +1567,43 @@ VADPRINT:
         JA      VADREJECT
         MOV     [VADBASE],CX
         MOV     [VADMAPPED],1
-VADCELL: XOR     BX,BX
+VADROOM:MOV     AX,80
+        SUB     AL,BYTE PTR [VADPOS+1]
+        CMP     AL,VADMAX
+        JBE     VADLIMITED
+        MOV     AL,VADMAX
+VADLIMITED:
+        MOV     [VADLIMIT],AX
+        CLC
+        RET
+VADREJECT:
+        STC
+        RET
+VADMOVED:
+        MOV     [VADDIRTY],1
+        CLC
+        RET
+
+; VADPOS is the committed cursor, not counting staged bytes. Commit only
+; the prefix of single-byte cells, leaving any DBCS overlap for OUTCHR.
+VADDRAIN:
+        CMP     [VADCOUNT],0
+        JNE     VADSAVE
+        RET
+VADSAVE:PUSH    AX
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    ES
+        XOR     BX,BX
         MOV     BL,BYTE PTR [VADPOS+1]
         SHL     BX,1
         ADD     BX,[VADBASE]
-        MOV     CX,[VADATTR]
-        MOV     DI,BP
-        AND     DI,00FFH
+        MOV     CX,[VADCOUNT]
+        MOV     SI,OFFSET VADBUF
+        MOV     DI,[VADATTR]
         MOV     AX,0A000H
         MOV     ES,AX
         MOV     DX,153H
@@ -1562,28 +1614,44 @@ VADCELL: XOR     BX,BX
         AND     AL,0F0H
         OR      AL,1
         OUT     DX,AL
-        CMP     BYTE PTR ES:[BX+1],0
-        JNE     VADPAIR
-        MOV     ES:[BX],DI
-        MOV     ES:[BX+8000H],CX
+        ; No caller memory, stack, or firmware until the bank is restored.
+VADCELL:CMP     BYTE PTR ES:[BX+1],0
+        JNE     VADUNMAP
+        MOV     AL,[SI]
+        INC     SI
+        MOV     ES:[BX],AL     ;High byte is already zero.
+        MOV     ES:[BX+8000H],DI
+        ADD     BX,2
+        LOOP    VADCELL
+VADUNMAP:
         MOV     AL,AH
         OUT     DX,AL
         POPF
-        CMP     BYTE PTR [VADPOS+1],79
-        JE      VADFULL
-        INC     BYTE PTR [VADPOS+1]
-        JMP     SHORT VADMOVED
-VADFULL:MOV     [OUTWRAP],1
-        JMP     SHORT VADMOVED
-VADPAIR:MOV     AL,AH
-        OUT     DX,AL
-        POPF
-VADREJECT:
-        STC
-        RET
-VADMOVED:
+        MOV     AX,[VADCOUNT]
+        MOV     [VADCOUNT],0
+        SUB     AX,CX
+        JZ      VADSUFFIX
         MOV     [VADDIRTY],1
-        CLC
+        ADD     BYTE PTR [VADPOS+1],AL
+        CMP     BYTE PTR [VADPOS+1],80
+        JB      VADSUFFIX
+        DEC     BYTE PTR [VADPOS+1]
+        MOV     [OUTWRAP],1
+VADSUFFIX:
+        JCXZ    VADRESTORE
+        CALL    VADCURSOR      ;ROM starts at the first uncommitted cell.
+VADROM: MOV     AL,[SI]
+        INC     SI
+        CALL    OUTCHR
+        LOOP    VADROM
+VADRESTORE:
+        POP     ES
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+        POP     AX
         RET
 
 ; INT DCh AX=5641h CL=F4h, BL=0 finish or 1 begin.
@@ -1614,6 +1682,8 @@ VADGACK:MOV     AX,5645H
 ; Commit the DOS cursor once at the ROM boundary. This also updates
 ; the ROM's cursor sprite and Askloc state for INT 83h clients.
 VADFLUSH:
+        CALL    VADDRAIN
+VADCURSOR:
         CMP     [VADVALID],0
         JE      VADFDONE
         MOV     [VADVALID],0
