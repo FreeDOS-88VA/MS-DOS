@@ -6,6 +6,8 @@ DSEG segment public 'DATASG'
         extrn ACTPAG:byte,WDOTOP:byte,WDOBOT:byte,CRTWID:byte,LINCNT:byte
         extrn CSRX:byte,CSRY:byte,FileIn:byte,FileOut:byte
         public PIXBTS,PIXOFS,ATRMSK,QuietVideo,CRTMOD,EgaArrayEnd
+        extrn KEYSW:word
+        public LayoutClosing
         public TileLength,TileBytes,TileBack,WaitingNotes,TimerPending,EVENT
         .radix 10
 FKEY40 db 6,5,1
@@ -14,6 +16,14 @@ KeepScreen db 0
 QuietVideo db 0
 SplitKeys db 0                  ; logical row 25 is the DOS system split
 ShellKeys db 0
+LayoutClosing db 0              ; Nonzero during fatal cleanup (8 for no memory).
+NativeVideo db 0
+ShadowVideo db 0                ; Native, redirected: never map TVRAM.
+ShadowSeg dw 0                  ; DOS block, allocated after the PSP shrink.
+ScreenRows db 25                ; Includes BASIC's reserved key line.
+SystemCell dw 0
+SHADOWPLANE equ 80*25*2
+SHADOWPARAS equ 2*SHADOWPLANE/16
 CRTMOD db 3
 TXTFGC db 7
 TXTBGC db 0
@@ -48,7 +58,8 @@ Written by:     Stjepan Gros <stjepan.gros@gmail.com>
         .radix 10
         extrn SCNSWI:near,SCNCLR:near,SCNTRM:near,FCERR:near,SFTOFF:near
         extrn ResetCoords:near,ScreenHome:near
-        public GWINI,SEGINI,GWTERM,TermDevices
+        extrn FatalCloseAll:near,GIOTRM:near
+        public GWINI,SEGINI,GWTERM,TermDevices,InitShadow,LayoutCloseError
 GWINI:
         push ax
         ; MapText temporarily hides A0000h-DFFFFh, including any
@@ -102,9 +113,10 @@ ConsoleInit:
         mov ACTPAG,0
         call GRPSIZ
         call ResetCoords
+        call DetectVideo
         call TakeKeys
         mov al,80
-        mov cl,25              ; 24 text rows and the BASIC key line
+        mov cl,ScreenRows
         call SCNSWI
         cmp KeepScreen,0
         je InitClear
@@ -124,45 +136,204 @@ InitDone:
         pop ax
         ret
 
-; SHELL gives DOS its labels back. SEGINI is also called during initial
-; data relocation, before the editor is ready to repaint.
+; SHELL may activate VRAM or change the text layout. Reacquire before
+; painting and resume at the child cursor, not at the saved BASIC cursor.
+; SEGINI is also called on data relocation (not a shell return).
 SEGINI:
         cmp ShellKeys,0
         je KeysDone
         mov ShellKeys,0
+        push ax
         push bx
-        mov ah,26h              ; continue below the child shell output
+        push cx
+        push dx
+        call DetectVideo
+        call InitShadow         ; The child may have enabled native video.
+        cmp KeepScreen,0
+        jne ResumeDone
+        cmp NativeVideo,0
+        jne ResumeNative
+        mov ah,26h
         int 83h
-        jc ResumeKeys
+        pushf
+        push dx
+        call TakeKeys
+        pop dx
+        popf
+        jc ResumePaint
+        jmp short ResumePos
+ResumeNative:
+        call TakeNative        ; Returns the current native main cursor in DX.
+        jne LostKeys
+        cmp cl,LINCNT
+        je ResumeHome
+        mov al,80
+        mov cl,ScreenRows
+        call SCNSWI
+ResumeHome:
+        push dx
+        call ScreenHome        ; Discard line links invalidated by child output.
+        pop dx
+ResumePos:
         add dx,0101h
+        cmp dl,WDOBOT
+        jbe ResumeY
+        mov dl,WDOBOT
+ResumeY:
+        cmp dl,WDOTOP
+        jae ResumeStore
+        mov dl,WDOTOP
+ResumeStore:
         mov CSRX,dh
         mov CSRY,dl
-ResumeKeys:
-        call TakeKeys
+ResumePaint:
         extrn KEYDSP:near
         call KEYDSP
+        cmp NativeVideo,0
+        je ResumeDone
+        mov al,3
+        call CSRDSP
+ResumeDone:
+        pop dx
+        pop cx
         pop bx
+        pop ax
+KeysDone:
         ret
 TermDevices:
-        cmp SplitKeys,0
-        je KeysDone
+        call ReturnKeys
+        cmp SplitKeys,0         ; Never start a child if release was refused.
+        jne LostKeys
         mov ShellKeys,1
+        ret
+LostKeys:
+        ; No usable lease. Suppress SCNTRM's key-row paint, but run the
+        ; normal file and device cleanup before issuing the DOS diagnostic.
+        mov byte ptr KEYSW,0
+        mov LayoutClosing,1
+        call FatalCloseAll
+        call GIOTRM
+        cmp LayoutClosing,2
+        je LayoutWriteError
+        jmp TextUnavailable
+LayoutCloseError:
+        ; A fatal error outside the per-file checkpoint must not reenter
+        ; cleanup or run BASIC's interactive error handler.
+        cmp LayoutClosing,8
+        jne LayoutWriteError
+        jmp ShadowStatus
+LayoutWriteError:
+        push ds
+        push cs
+        pop ds
+        mov dx,offset CSEG:CloseMsg
+        mov ah,9
+        int 21h
+        pop ds
+        jmp TextUnavailable
+CloseMsg db 'GW-BASIC could not close all files.',13,10,'$'
+
 ReturnKeys:
         cmp SplitKeys,0
-        je KeysDone
-        mov SplitKeys,0
+        je ReleaseDone
+        cmp NativeVideo,0
+        jne ReleaseNative
         mov ax,2f0ah            ; SftCtl, restore shift-aware DOS labels
         int 83h
-KeysDone:
+        jmp short ReleaseAck
+ReleaseNative:
+        push bx
+        push cx
+        mov bx,1
+        call ClientCall
+        pop cx
+        pop bx
+        jne ReleaseDone
+ReleaseAck:
+        mov SplitKeys,0
+ReleaseDone:
         ret
 GWTERM:
         call SCNTRM
+        cmp NativeVideo,0
+        jne TermDone
         cmp QuietVideo,0
         jne TermDone
         mov ax,2503h
         int 83h
 TermDone:
         jmp ReturnKeys
+
+; Latch native mode independently of the client ABI: a missing/refused
+; service on an active kernel must never send us to the ROM branch.
+DetectVideo:
+        cmp NativeVideo,0
+        jne DetectDone
+        mov ax,5641h
+        mov cl,0f2h
+        int 0dch
+        cmp ax,5643h
+        jne DetectDone
+        mov NativeVideo,1
+        cmp KeepScreen,0
+        je DetectDone
+        mov ShadowVideo,1
+        mov QuietVideo,1
+        mov FileOut,1           ; For redirected stdin, stdout still goes to DOS.
+DetectDone:
+        ret
+
+; Called with the final DS, after DOS has freed the PSP block's surplus.
+; Keep the shadow across SHELL; DOS frees it when BASIC terminates.
+InitShadow:
+        cmp ShadowVideo,0
+        je ShadowDone
+        cmp ShadowSeg,0
+        jne ShadowDone
+        push ax
+        push bx
+        push cx
+        push di
+        push es
+        mov bx,SHADOWPARAS
+        mov ah,48h
+        int 21h
+        jc ShadowNoMem
+        mov es,ax
+        mov ShadowSeg,ax
+        pushf
+        cld
+        xor di,di
+        mov ax,20h
+        mov cx,80*25
+        rep stosw
+        mov ax,70h
+        mov cx,80*25
+        rep stosw
+        popf
+        pop es
+        pop di
+        pop cx
+        pop bx
+        pop ax
+ShadowDone:
+        ret
+ShadowNoMem:
+        ; A SHELL return may have open BASIC files. Flush them without
+        ; drawing, including if a close fails with no shadow installed.
+        mov LayoutClosing,8
+        call FatalCloseAll
+        call GIOTRM
+ShadowStatus:
+        mov ax,4c08h            ; DOS insufficient-memory status.
+        int 21h
+
+ClientCall:
+        mov ax,5641h
+        mov cl,0f8h
+        int 0dch
+        cmp ax,564ah
+        ret
 
 ; Save the V3 window, map TVRAM for one operation and restore both
 ; the bank register and IF before returning to DOS or the BIOS.
@@ -196,6 +367,8 @@ endm
 TakeKeys:
         cmp KeepScreen,0
         jne TakeDone
+        cmp NativeVideo,0
+        jne TakeInitial
         MapText
         mov bx,es:[7f20h+14h]  ; split 1 height in rasters
         UnmapText
@@ -207,43 +380,139 @@ TakeKeys:
         mov SplitKeys,1
 TakeDone:
         ret
+TakeInitial:
+        call TakeNative
+        jne TextUnavailable
+        ret
+TakeNative:
+        mov ah,62h              ; DOS current PSP, obtained outside VAIO.
+        int 21h
+        mov dx,bx
+        xor bx,bx
+        call ClientCall
+        jne TakeDone
+        mov SplitKeys,1
+        mov SystemCell,bx
+        mov cl,ch
+        inc cl
+        mov ScreenRows,cl
+        cmp ax,564ah            ; Preserve the acquire result for the caller.
+        ret
+TextUnavailable:
+        push cs
+        pop ds
+        mov dx,offset CSEG:LayoutMsg
+        mov ah,9
+        int 21h
+        mov ax,4c01h
+        int 21h
+LayoutMsg db 'GW-BASIC needs a free native DOS key row.',13,10,'$'
 
-; DH=column, DL=row. DOS mode 1 has two bytes per cell per plane.
+; Map a cell (or a pair in a main-window scroll). DI and optional SI
+; are logical byte offsets. Add the live RSA while the window is mapped
+; and IRQs are off. The dedicated system row is not relative to RSA.
+; BX becomes the attribute-plane displacement for the duration.
+MapVideo macro source
+        local Hardware, Mapped, Plane
+        cmp ShadowVideo,0
+        je Hardware
+        push es
+        push dx
+        pushf
+        cld
+        push ax                 ; Dummy bank word for the common epilogue.
+        mov es,ShadowSeg       ; Cell has verified the shadow is installed.
+        mov bx,SHADOWPLANE
+        jmp short Mapped
+Hardware:
+        MapText
+        cmp NativeVideo,0
+        je Plane
+        cmp di,4000             ; Main offsets are below 25 * 160.
+        jae Plane
+        add di,es:[7f10h]       ; Current native split 0 RSA (byte offset).
+        ifnb <source>
+        add si,es:[7f10h]
+        endif
+Plane:
+        mov bx,8000h
+Mapped:
+endm
+UnmapVideo macro
+        local Hardware, Done
+        cmp bx,SHADOWPLANE
+        jne Hardware
+        pop ax
+        popf
+        pop dx
+        pop es
+        jmp short Done
+Hardware:
+        UnmapText
+Done:
+endm
+
+; DH=column, DL=row, one-based. Reject invalid coordinates before mapping.
 Cell:
+        cmp ShadowVideo,0
+        je CellBounds
+        cmp ShadowSeg,0         ; No backing store until after MAPINI's shrink.
+        je CellBad
+CellBounds:
+        cmp dh,1
+        jb CellBad
+        cmp dh,80
+        ja CellBad
+        cmp dl,1
+        jb CellBad
+        cmp dl,LINCNT
+        ja CellBad
         push ax
         mov al,160
         dec dl
         mul dl
         mov di,ax
-        cmp dl,24               ; zero-based row of the soft keys
+        inc dl
+        cmp dl,LINCNT           ; BASIC's logical last (soft-key) row.
         jne CellColumn
         cmp SplitKeys,0
         je CellColumn
-        add di,160              ; VAIO reserves a full 25 rows before split 1
+        add di,160              ; Stock VAIO split follows all 25 rows.
+        cmp NativeVideo,0
+        je CellColumn
+        mov di,SystemCell
 CellColumn:
         mov al,dh
         xor ah,ah
         dec ax
         shl ax,1
         add di,ax
-        inc dl
         pop ax
+        clc
+        ret
+CellBad:
+        stc
         ret
 
         public SCRINP,SCROUT,SCRATR
 SCRINP:
         push di
         push bx
+        push cx
+        xor cl,cl
         call Cell
-        MapText
-        mov bl,es:[di]
-        UnmapText
+        jc ScrChar
+        MapVideo
+        mov cl,es:[di]
+        UnmapVideo
+ScrChar:
         xor ax,ax
-        mov al,bl
+        mov al,cl
         or al,al
         jnz GotChar
         mov al,' '
 GotChar:
+        pop cx
         pop bx
         pop di
         ret
@@ -251,13 +520,17 @@ SCRATR:
         push ax
         push dx
         push di
+        push cx
         mov dh,al
         mov dl,bl
+        mov ch,70h
         call Cell
-        MapText
-        mov bl,es:[di+8000h]
-        UnmapText
-        push cx
+        jc ScrColor
+        MapVideo
+        mov ch,es:[bx+di]
+        UnmapVideo
+ScrColor:
+        mov bl,ch
         mov cl,4
         mov ah,bl
         shr bl,cl
@@ -279,16 +552,20 @@ ReadColor:
 SCROUT:
         push ax
         push bx
+        push si
         push di
         call Cell
+        jc ScrWriteDone
         xor ah,ah
-        mov bx,ax
-        MapText
-        mov es:[di],bx
+        mov si,ax
+        MapVideo
+        mov es:[di],si
         mov ax,VAAttr
-        mov es:[di+8000h],ax
-        UnmapText
+        mov es:[bx+di],ax
+        UnmapVideo
+ScrWriteDone:
         pop di
+        pop si
         pop bx
         pop ax
         clc
@@ -317,26 +594,28 @@ ClearDone:
         jmp SCNCLR
 CLREOL:
         push ax
+        push bx
         push cx
         push di
         call Cell
+        jc BlankDone
         mov cx,81
         sub cl,dh
-        jbe BlankDone
-        MapText
+        MapVideo
         push cx
         push di
         mov ax,20h
         rep stosw
         pop di
         pop cx
-        add di,8000h
+        add di,bx
         mov ax,VAAttr
         rep stosw
-        UnmapText
+        UnmapVideo
 BlankDone:
         pop di
         pop cx
+        pop bx
         pop ax
         ret
 
@@ -351,11 +630,19 @@ SCROLL:
         push si
         push di
         push bp
+        ; Reject rectangles that touch the key line or leave the main
+        ; window, including partial rows that would spill into the next.
         mov dx,ax
+        call ScrollBounds
+        jc ScrollReject
         call Cell
+        jc ScrollReject
         mov si,di
         mov dx,bx
+        call ScrollBounds
+        jc ScrollReject
         call Cell
+        jc ScrollReject
         mov bp,160
         cmp si,di
         jae ScrollNext
@@ -372,13 +659,18 @@ SCROLL:
         shl ax,1
         add si,ax
         add di,ax
+        jmp short ScrollNext
+ScrollReject:
+        jmp ScrollDone
 ScrollNext:
         or cl,cl
-        jz ScrollDone
+        jnz ScrollCopy
+        jmp ScrollDone
+ScrollCopy:
         push si
         push di
         push cx
-        MapText
+        MapVideo si
         push ds
         push es
         pop ds
@@ -395,11 +687,11 @@ ScrollLine:
         pop di
         pop si
         pop cx
-        add si,8000h
-        add di,8000h
+        add si,bx
+        add di,bx
         rep movsw
         pop ds
-        UnmapText
+        UnmapVideo
         pop cx
         pop di
         pop si
@@ -407,6 +699,29 @@ ScrollLine:
         add di,bp
         dec cl
         jmp ScrollNext
+ScrollBounds:
+        push ax
+        mov al,dh
+        or al,al
+        jz RectBad
+        add al,ch
+        jc RectBad
+        cmp al,81
+        ja RectBad
+        mov al,dl
+        or al,al
+        jz RectBad
+        add al,cl
+        jc RectBad
+        cmp al,LINCNT           ; Exclusive end: reserved key row stays untouched.
+        ja RectBad
+        pop ax
+        clc
+        ret
+RectBad:
+        pop ax
+        stc
+        ret
 ScrollDone:
         pop bp
         pop di
@@ -421,10 +736,14 @@ ScrollDone:
 CSRDSP:
         push ax
         push dx
+        cmp ShadowVideo,0
+        jne CursorDone
         mov QuietVideo,0
         mov dh,CSRX
         mov dl,CSRY
         sub dx,0101h
+        cmp NativeVideo,0
+        jne NativeCursor
         push ax
         mov ah,8
         int 83h
@@ -437,9 +756,35 @@ CSRDSP:
         mov al,13h
 SetCursor:
         int 83h
+CursorDone:
         pop dx
         pop ax
         ret
+NativeCursor:
+        push bx
+        push cx
+        mov bx,2
+        cmp dh,79               ; Logical column 81 is pending wrap.
+        jbe NativeCursorY
+        mov dh,79
+NativeCursorY:
+        mov cl,ScreenRows
+        sub cl,2
+        cmp dl,cl
+        jbe NativeCursorShow
+        mov dl,cl               ; No main cursor on the separate key row.
+        jmp short NativeCursorCall
+NativeCursorShow:
+        or al,al
+        jz NativeCursorCall
+        test byte ptr CSRSHP+1,20h
+        jnz NativeCursorCall
+        inc bx
+NativeCursorCall:
+        call ClientCall
+        pop cx
+        pop bx
+        jmp short CursorDone
 
 ; Read the primitive VA keyboard queue. DOS CON expands function keys
 ; to shell commands before an application can see their scan codes.

@@ -453,8 +453,17 @@ TMERR:	MOV	DL,LOW OFFSET ERRTM	;TYPE MISMATCH ERROR
 PUBLIC	ERROR
 ERROR:
 DSEG segment public 'DATASG'
-        extrn SyntaxToken:word
+        extrn SyntaxToken:word,LayoutClosing:byte,FatalCloseSP:word
 DSEG ends
+        extrn LayoutCloseError:near,FatalCloseRetry:near
+        cmp FatalCloseSP,0
+        je NoCloseCheckpoint
+        jmp FatalCloseRetry
+NoCloseCheckpoint:
+        cmp LayoutClosing,0
+        je NormalError
+        jmp LayoutCloseError
+NormalError:
         mov ax,bx
         cmp ax,offset NUMCON    ; Numeric rescans use two synthetic text bytes.
         jb HaveErrorToken

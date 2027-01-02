@@ -52,6 +52,149 @@ NdSysPos DB 0                  ;System split has one independently saved cursor.
 NdOtherAttr DB 70H             ;Attribute of the unselected split.
 NdCurCmd DB 1,15H,0F8H
 
+; INT DC AX=5641h CL=F8h, native text client (GW-BASIC).
+; BX=0 takes the visible system row, DX=client DOS PSP; returns BX=row
+; offset, CH=main height, DX=zero-based main col:row. BX=1 releases it
+; and repaints DOS.
+; BX=2/3 moves the main cursor to DX and hides/shows it. Only the
+; acquiring caller's code segment can move the cursor or release the row.
+; AX=564Ah on success, unchanged on refusal. No general display dispatch.
+NdOwner DW 0
+NdPSP   DW 0                  ;Lifetime only; not the F8 caller identity.
+NdCursorPending DB 0          ;Restore on the next DOS CON request.
+NdClient:
+        CMP     CS:[VRAMON],0
+        JE      NdClientRet
+        PUSH    BP
+        MOV     BP,SP
+        MOV     BP,[BP+4]       ;Interrupted CS, not a caller-supplied argument.
+        OR      BP,BP
+        JZ      NdClientPop
+        CMP     BP,9000H
+        JAE     NdClientPop
+        MOV     AX,SS
+        CMP     AX,9000H
+        JAE     NdClientReject
+        OR      BX,BX
+        JZ      NdClientTake
+        CMP     BP,CS:[NdOwner]
+        JNE     NdClientReject
+        CMP     BX,3
+        JBE     NdClientSet
+NdClientReject:
+        MOV     AX,5641H
+NdClientPop:
+        POP     BP
+NdClientRet:
+        IRET
+NdClientTake:
+        OR      DX,DX
+        JZ      NdClientReject
+        CMP     DX,9000H
+        JAE     NdClientReject
+        CMP     CS:[NdOwner],0
+        JNE     NdClientReject
+        CMP     CS:[LABELON],10
+        JNE     NdClientReject
+        CMP     CS:[FEPDRAWN],0
+        JNE     NdClientReject
+        CMP     CS:[NdSystem],0
+        JNE     NdClientReject
+        MOV     AL,CS:[VntRows]
+        CMP     AL,19
+        JE      NdClientLease
+        CMP     AL,24
+        JNE     NdClientReject
+NdClientLease:
+        ; DOS 4 dispatches AH=62h directly, with IRQs off and no DOS
+        ; state/stack changes. Bind the foreground lease to CurrentPDB.
+        PUSH    BX
+        MOV     AH,62H
+        INT     21H
+        CMP     BX,DX
+        POP     BX
+        JNE     NdClientReject
+        MOV     CS:[NdPSP],DX
+        MOV     CS:[NdOwner],BP
+        PUSH    DS
+        PUSH    CS
+        POP     DS
+        CALL    VADFLUSH
+        POP     DS
+        MOV     BX,VNT_LABEL
+        MOV     CH,CS:[VntRows]
+        MOV     DX,CS:[VntPos]
+        XCHG    DH,DL
+        JMP     SHORT NdClientOK
+NdClientSet:
+        PUSH    BX
+        PUSH    CX
+        PUSH    DX
+        PUSH    SI
+        PUSH    DI
+        PUSH    DS
+        PUSH    ES
+        PUSH    CS
+        POP     DS
+        CLD
+        CALL    VADFLUSH
+        CMP     BX,1
+        JE      NdClientRelease
+        XCHG    DH,DL
+        CMP     DH,[VntRows]
+        JAE     NdClientBadPos
+        CMP     DL,VNT_COLS
+        JAE     NdClientBadPos
+        MOV     [VntPos],DX
+        MOV     [OUTWRAP],0
+        MOV     AX,BX
+        SUB     AL,2
+        CALL    VntShow
+        JMP     SHORT NdClientDone
+NdClientRelease:
+        CALL    NdDropLease
+        CALL    JFPRIDLE
+        CALL    NdRestoreCursor ;Apply DOS visibility/style at the main position.
+NdClientDone:
+        MOV     AX,564AH
+        JMP     SHORT NdClientRestore
+NdClientBadPos:
+        MOV     AX,5641H
+NdClientRestore:
+        POP     ES
+        POP     DS
+        POP     DI
+        POP     SI
+        POP     DX
+        POP     CX
+        POP     BX
+        JMP     NdClientPop
+NdClientOK:
+        MOV     AX,564AH
+        JMP     NdClientPop
+
+; INT DC AX=5641h CL=F9h: DOS termination, DS=terminating PSP.
+; Preserve all registers and flags. Defer cursor/label work to DOS CON;
+; never draw or reenter DOS from this notification.
+NdProcessExit:
+        CMP     CS:[NdOwner],0
+        JE      NdExitDone
+        PUSH    AX
+        MOV     AX,DS
+        CMP     AX,CS:[NdPSP]
+        JNE     NdExitPop
+        CALL    NdDropLease
+        MOV     CS:[NdCursorPending],1
+NdExitPop:
+        POP     AX
+NdExitDone:
+        IRET
+NdDropLease:
+        MOV     CS:[NdOwner],0
+        MOV     CS:[NdPSP],0
+        MOV     CS:[JFPDIRTY],1
+        RET
+
 NdOK:   CLC
         RET
 NdFail: STC
@@ -65,6 +208,11 @@ NdSplit:
 NdSelect:
         CMP     AL,CS:[NdSystem]
         JE      NdOK
+        OR      AL,AL
+        JZ      NdSelectSet
+        CMP     CS:[NdOwner],0
+        JNE     NdFail
+NdSelectSet:
         MOV     CS:[NdSystem],AL
         MOV     AL,CS:[NdOtherAttr]
         XCHG    AL,CS:[VntColor]
@@ -77,6 +225,9 @@ NdSoft: OR      AL,AL
         CALL    JFPRIDLE
         CLC
         RET
+NdRestoreCursor:
+        MOV     CS:[NdCursorPending],0
+        MOV     AL,CS:[TEXTCURSOR]
 NdCursor:
         PUSH    AX
         CALL    VntShow

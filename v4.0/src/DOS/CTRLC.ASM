@@ -669,6 +669,17 @@ NOSWAP2:
 	JZ	reset_return		; parentPDB = CurrentPDB
 	CMP	BX,CX
 	JNZ	reset_return		; CurrentPDB <> ThisPDB
+IFDEF PC88VA
+	; A verified process is returning to its parent, including TSRs.
+	; VAIO only marks the native display lease for deferred cleanup.
+	PUSH	AX
+	PUSH	CX
+	MOV	AX,5641H
+	MOV	CL,0F9H
+	INT	0DCH
+	POP	CX
+	POP	AX
+ENDIF
 	PUSH	AX			; save parent
 	CMP	BYTE PTR [exit_type],Exit_keep_process
 	JZ	reset_to_parent 	; keeping this process

@@ -222,7 +222,8 @@ MAPINX: push es
         int 21h
         pop es
         jc GOMERR
-        ret	
+        extrn InitShadow:near
+        jmp InitShadow          ; Tail call with relocated DS and DOS memory free.
 
 GOMERR:	JMP	OMERR
 	PAGE	
