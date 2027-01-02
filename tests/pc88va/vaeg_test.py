@@ -5,7 +5,7 @@ import sys
 
 
 def boot(out, model, disk, commands, second=None, *, ram=None, td=None, sasi=None,
-         ndp=False, screenshots=()):
+         ndp=False, screenshots=(), fdctrace=False):
     """Capture before each input line or tuple of vaeg keyboard commands."""
     sys.path.insert(0, os.environ['VAEG_QA'])
     from m75_scsi_harness import decode_screen
@@ -38,6 +38,8 @@ def boot(out, model, disk, commands, second=None, *, ram=None, td=None, sasi=Non
             '--debug-output-dir', '.', '--debug-script', 'run.debug',
             '--fdd1', 'boot.d88', '--fdd2', 'second.d88' if second is not None else 'none',
             '--2td-drives', '0' if td is None else '1']
+    if fdctrace:
+        args.append('--fdctrace')
     for frame in screenshots:
         args.extend(['--screenshot', f'{frame}:{out.resolve()}/{frame}.png'])
     if sasi is not None:
